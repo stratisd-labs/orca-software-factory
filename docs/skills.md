@@ -1,0 +1,83 @@
+# Skills
+
+Which skills each bot uses, which it must never use, and why.
+
+## Sources
+
+| Layer | Where it comes from | Reaches the bots through |
+| --- | --- | --- |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | Plugin `mattpocock-skills@claude-plugins-official` | `~/orca-skills/mattpocock-skills`, mirrored hourly |
+| [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | Plugin `agent-skills@addy-agent-skills` | `~/orca-skills/agent-skills`, mirrored hourly |
+| The project's own skills | Each repo's `.claude/skills/` (and `.agents/skills/`) | The worktree: workers run inside the repo |
+
+mattpocock runs the pipeline: grilling, spec, tickets, implement, TDD, code review. addyosmani fills what mattpocock lacks: frontend engineering, working from official framework docs, accessibility, security. The repo's own skills hold that project's conventions and win over both plugins when they conflict.
+
+Every bot can see every mirrored skill. What a bot actually uses is decided by its prompt: an allowed list and a never list.
+
+## Planner
+
+| Use | When |
+| --- | --- |
+| `grill-with-docs` | Phase 1 for code work. Updates `GLOSSARY.md` and ADRs as decisions land. |
+| `grill-me` | Phase 1 for non-code work. |
+| `grilling`, `domain-modeling`, `codebase-design` | Only inside a grilling session. |
+| `prototype` | When a UI or data-model question is easier to settle by trying 2-3 options. |
+| `to-spec`, then `to-tickets` | Phase 2. |
+
+**Never:** `implement`, `implement-spec`, `tdd`, `interview-me`, `spec-driven-development`, any review skill.
+
+**No repo skills.** Repo skills describe how to write code, and the Planner writes no code. It reads the repo's `CLAUDE.md`, `GLOSSARY.md` and ADRs instead. Put any constraint that affects scope (a bundle-size budget, a browser to support, an API not to touch) in one of those files, not only in a skill, or the Planner won't see it.
+
+## Coder
+
+| Use | When |
+| --- | --- |
+| `implement` | Size S or M specs: one session. |
+| `implement-spec` | Size L specs with independent tickets: parallel sub-agents. |
+| `tdd` | How every ticket is built. |
+| `diagnosing-bugs` | A test fails and the cause isn't obvious. |
+| `codebase-design` | A ticket adds or reshapes a module. |
+| `frontend-ui-engineering` | Every UI change. |
+| `source-driven-development` | Before using a framework API it's unsure of. |
+| `pr` | Only after the Reviewer posts APPROVED. |
+| The repo's own skills | Always. They win over the plugins. |
+
+**Never:** grilling skills (`grill-me`, `grill-with-docs`, `grilling`, `interview-me`), because nobody is watching its runs; review skills (`code-review`, `code-review-and-quality`), because the Reviewer does that; `test-driven-development` and `incremental-implementation`, because `tdd` and `implement` already cover them.
+
+**Why size matters.** `implement-spec` explores, starts an implementer sub-agent per ticket in its own worktree, merges each one and runs its own review. On a three-file change that's almost all overhead. `implement` does the same work in one session.
+
+## Reviewer
+
+| Use | When |
+| --- | --- |
+| `code-review` | Always. Checks the diff against the repo's standards and against the spec. |
+| The repo's own skills | Always, as the standards. |
+| `security-and-hardening` | The diff touches auth, user input, secrets, tokens or external calls. |
+| `accessibility-engineering` | The diff touches UI. |
+| Playwright recording | The diff touches UI. |
+
+**Never:** `code-review-and-quality` (`code-review` replaces it), `tdd`, `diagnosing-bugs`, `implement`, `implement-spec`, any grilling skill. The Reviewer reports; it doesn't fix.
+
+## Overlaps between the plugins
+
+| mattpocock | addyosmani | Used | Why |
+| --- | --- | --- | --- |
+| `grill-me` | `interview-me` | `grill-me` | Same idea; `grill-with-docs` also keeps the glossary and ADRs |
+| `to-spec` | `spec-driven-development` | `to-spec` | Publishes to GitHub Issues, which the whole pipeline runs on |
+| `tdd` | `test-driven-development` | `tdd` | Driven by `implement` and `implement-spec` |
+| `implement` | `incremental-implementation` | `implement` | Works straight from the tickets |
+| `code-review` | `code-review-and-quality` | `code-review` | Checks against the spec, not only standards |
+
+Some skills load automatically when a task looks like a fit. Without the never lists, two overlapping skills could fire on the same task and give two different answers.
+
+## Adding a skill
+
+1. **A convention of one project:** add it to that repo's `.claude/skills/<name>/SKILL.md`. Nothing else to do: workers pick it up.
+2. **A skill from one of the two plugins:** add it to the right bot's allowed list in `bots/<bot>/SOUL.md`, and to this file. If it overlaps one already in use, add the loser to the never list.
+3. **A new plugin:** add `plugin@marketplace` to `SKILL_PLUGINS` in `config.env`, add it to the template's `.claude/settings.json`, bootstrap a project, run `./scripts/install.sh`, and link `~/orca-skills/<plugin>` on the bots that need it.
+
+After changing a prompt: `./scripts/render-souls.sh`, paste it into the bot, and note it in `CHANGELOG.md`.
+
+## Names
+
+In normal Claude Code sessions, plugin skills can appear with a prefix, like `/mattpocock-skills:to-spec`. The mirrored copies the bots read have no prefix. If a worker can't find a skill by its short name, use the prefixed one.

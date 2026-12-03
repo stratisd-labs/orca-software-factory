@@ -1,0 +1,119 @@
+# Troubleshooting
+
+Grouped by where the problem shows up. Start with the symptom, then check the likely cause first.
+
+## Installing
+
+**`install: no config.env`**
+Run `cp config.example.env config.env` and fill it in.
+
+**`install: these plugins aren't installed on this machine yet`**
+The sync copies from Claude Code's plugin cache, which only fills when a plugin is installed. Bootstrap one project from factory-repo-template on this machine: open `claude` in it, accept the trust prompt, run `./scripts/bootstrap.sh`. Then run `./scripts/install.sh` again.
+
+**`install: macOS only`**
+The sync jobs use launchd. On another OS, run `~/bin/orca-skill-sync.sh` yourself (from cron, for example) with `PLUGIN`, `MARKETPLACE` and `DEST` set.
+
+**A script fails with a syntax error on a fresh Mac**
+macOS ships bash 3.2. The scripts are written for it, but if you hit something they missed, run the script with Homebrew's bash (`/opt/homebrew/bin/bash scripts/install.sh`) and report it.
+
+## Rendering prompts
+
+**`render-souls: set GITHUB_DEFAULT_ACCOUNT` (or `GITHUB_REVIEWER_ACCOUNT`)**
+`config.env` still has the example values.
+
+**`GITHUB_ALT_ACCOUNT is set but GITHUB_ALT_OWNERS is empty`** (or the reverse)
+Fill in both, or leave both empty.
+
+**`no value for {{NAME}}`**
+A `SOUL.md` uses a placeholder nothing fills. Add `NAME=...` to `config.env` or remove the placeholder.
+
+**Warning: the Reviewer uses the same account as the Coder**
+GitHub won't let that account approve the Coder's PRs. Give the Reviewer its own account.
+
+## Skills
+
+**A bot says it doesn't have a skill**
+1. Is the skill source linked on that bot? See `bots/<bot>/bot.yaml`.
+2. Has the sync run? `ls ~/orca-skills/*/.claude/skills` should list the skills. If not, run `~/bin/orca-skill-sync.sh` by hand and read its output.
+3. Ask the bot in a new chat: `List the skills you can use.`
+
+**A worker can't find a skill by its short name**
+In normal Claude Code sessions plugin skills can carry a prefix: `/mattpocock-skills:to-spec`. Use the prefixed name in the prompt.
+
+**A bot uses a skill it shouldn't**
+Add it to that bot's never list in `bots/<bot>/SOUL.md`, render, paste. If it keeps happening, the stricter fix is a separate mirrored folder holding only that bot's skills.
+
+**A bot behaves differently overnight**
+A plugin updated. Check the recent commits of [mattpocock/skills](https://github.com/mattpocock/skills) and [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) before changing your prompts.
+
+## Sync jobs
+
+**Check the jobs are loaded**
+```bash
+launchctl list | grep orca-skill-sync
+```
+
+**Read a job's errors**
+```bash
+cat /tmp/com.$USER.orca-skill-sync.<plugin>.log
+```
+
+**Run a sync now**
+```bash
+PLUGIN=mattpocock-skills MARKETPLACE=claude-plugins-official ~/bin/orca-skill-sync.sh
+```
+
+**Stop them**
+```bash
+./scripts/install.sh --uninstall
+```
+
+## The pipeline
+
+**Two bots keep handing work back and forth**
+Press **Stop** in the room. Orca puts no limit on hand-offs; the one-fix-round rule in the prompts is the only brake. Check whether a prompt was changed and lost that rule.
+
+**The Planner hands off without asking**
+Its prompt lost the "Always ask this, every time" line, or the request read like an order to build. Re-render and paste its prompt.
+
+**The Coder says the spec is already started**
+Branch `spec-<N>` exists. Answer `resume` to continue it, or `leave` if another run owns it.
+
+**The Coder stops and comments on the issue**
+The spec is unclear or wrong. Answer on the issue, then post `@Coder implement spec #N (size S)` again.
+
+**A spec is labelled `blocked`**
+It failed review twice. Read the findings on the spec issue, decide, then either fix the spec or tell the Coder what to change.
+
+**The Coder is slow**
+Read the `Timing:` comment on the spec issue.
+- Long gap between `forwarded` and `started`: worktree setup. See below.
+- Long build on a small change: check the spec was sized S, so it used `implement`, not `implement-spec`.
+
+**CI fails after the Reviewer approved**
+The Reviewer's local checks miss something CI runs. Add the missing command to the project's `CLAUDE.md` and keep `ci.yml` in step with it.
+
+**A bot mixes up two projects**
+Each bot's `MEMORY.md` is shared across rooms. Start every request with `[project]`.
+
+## Worktrees
+
+**A new worktree is slow to start**
+The setup script clones `node_modules` only when the branch's lockfile matches the main checkout's. Update the main checkout's dependencies. If it still installs, check the project's Orca Setup Script points at `scripts/worktree-setup.sh`.
+
+**The setup script says `ORCA_ROOT_PATH not set`**
+It was run by hand. It's meant to run as an Orca Setup Script, which sets that variable.
+
+**A worktree is missing `.env`**
+The script copies `.env` and `.env.*` from the main checkout. Make sure they exist there.
+
+## GitHub
+
+**Issues ignore the repo's templates**
+The Planner reads `.github/ISSUE_TEMPLATE/` before publishing. If it still skips fields, check the template's field names: `.yml` issue forms are only enforced in the web UI.
+
+**Labels are missing**
+GitHub templates copy files, not labels. Push once to run the template's `sync-labels` workflow.
+
+**The wrong account commented**
+Check `GITHUB_ALT_OWNERS` in `config.env` lists the repo's owner exactly, re-render, and paste the prompts. Make sure `gh` is signed in to every account (`gh auth status`).

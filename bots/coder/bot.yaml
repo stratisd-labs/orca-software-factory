@@ -1,0 +1,25 @@
+# Reference for creating this bot in Orca. Orca doesn't read this file:
+# copy these settings into the New bot dialog and the bot's settings.
+
+name: Coder                   # exact: the other prompts @mention this name
+agent: Claude Code
+model: Sonnet 5.5             # claude-sonnet-5-5; rerun a task on Opus 5.5 if it fails twice on something hard
+computer: Local Mac
+
+# Prompt: render with ./scripts/render-souls.sh, then paste out/coder/SOUL.md
+# (or ./scripts/render-souls.sh --copy coder).
+soul: bots/coder/SOUL.md
+
+# Skill sources to link (created by ./scripts/install.sh).
+# Repo conventions come from each repo's .claude/skills, which the Coder's
+# workers load because they run inside the repo's worktree. Don't link
+# project repos here: their rules would leak into other projects' rooms.
+skill_sources:
+  - ~/orca-skills/mattpocock-skills
+  - ~/orca-skills/agent-skills
+
+rooms: every "<project> build" room
+
+# Starts work when: the Planner (or you) posts "@Coder implement spec #N (size S/M/L)",
+#   or the Reviewer posts findings or APPROVED.
+# Hands off to: Reviewer (branch ready), then opens the PR after APPROVED.

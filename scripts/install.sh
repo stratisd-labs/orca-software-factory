@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# install: put the factory's scripts in place and start the skill sync jobs.
+#
+# Usage:
+#   ./scripts/install.sh              # install or update (safe to re-run)
+#   ./scripts/install.sh --uninstall  # stop the sync jobs (mirrored skills and scripts stay)
+#
+# Reads config.env. Needs macOS (the sync jobs use launchd) and at least one
+# project bootstrapped from factory-repo-template on this machine, so the
+# skill plugins it mirrors are installed.
+
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+config="$root/config.env"
+
+say() { echo "install: $*"; }
+die() { echo "install: $*" >&2; exit 1; }
+
+mode="install"
+case "${1:-}" in
+  "") ;;
+  --uninstall) mode="uninstall" ;;
+  -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) die "unknown option '$1' (try --help)" ;;
+esac
+
+[[ "$(uname)" == "Darwin" ]] || die "macOS only: the sync jobs use launchd"
+[[ -f "$config" ]] || die "no config.env. Run: cp config.example.env config.env, then fill it in."
+export USER="${USER:-$(id -un)}"  # config.env uses $USER
+set -a
+# shellcheck source=/dev/null
+source "$config"
+set +a
+
+: "${SKILL_PLUGINS:?set SKILL_PLUGINS in config.env}"
+: "${ORCA_SKILLS_DIR:=$HOME/orca-skills}"
+: "${SKILL_SYNC_INTERVAL:=3600}"
+: "${BIN_DIR:=$HOME/bin}"
+: "${LAUNCHD_LABEL_PREFIX:=com.$USER}"
+
+read -r -a plugins <<< "$SKILL_PLUGINS"
+for entry in "${plugins[@]}"; do
+  [[ "$entry" == *@* ]] || die "SKILL_PLUGINS entry '$entry' must be plugin@marketplace"
+done
+
+# Run orca-skill-sync.sh for one plugin@marketplace entry.
+# (Written for the bash 3.2 that ships with macOS.)
+run_sync() {
+  local entry="$1" action="$2"
+  local plugin="${entry%@*}" marketplace="${entry#*@}"
+  env \
+    PLUGIN="$plugin" \
+    MARKETPLACE="$marketplace" \
+    DEST="$ORCA_SKILLS_DIR/$plugin" \
+    LABEL="$LAUNCHD_LABEL_PREFIX.orca-skill-sync.$plugin" \
+    INTERVAL="$SKILL_SYNC_INTERVAL" \
+    "$BIN_DIR/orca-skill-sync.sh" "$action"
+}
+
+# ── Uninstall ────────────────────────────────────────────────────────
+if [[ "$mode" == "uninstall" ]]; then
+  [[ -x "$BIN_DIR/orca-skill-sync.sh" ]] || die "$BIN_DIR/orca-skill-sync.sh not found; nothing to stop"
+  for entry in "${plugins[@]}"; do
+    run_sync "$entry" uninstall
+  done
+  say "sync jobs stopped. Mirrored skills in $ORCA_SKILLS_DIR and scripts in $BIN_DIR were left in place."
+  exit 0
+fi
+
+# ── Tools ────────────────────────────────────────────────────────────
+for tool in git zsh perl; do
+  command -v "$tool" >/dev/null || die "$tool not found"
+done
+for tool in claude gh; do
+  command -v "$tool" >/dev/null || say "warning: $tool not found; the bots need it"
+done
+
+# ── Scripts ──────────────────────────────────────────────────────────
+mkdir -p "$BIN_DIR"
+for script in orca-skill-sync.sh orca-worktree-setup.sh; do
+  install -m 755 "$root/scripts/$script" "$BIN_DIR/$script"
+done
+say "scripts installed in $BIN_DIR"
+
+case ":$PATH:" in
+  *":$BIN_DIR:"*) ;;
+  *) say "note: $BIN_DIR is not on your PATH. Projects call it by full path, so this is optional." ;;
+esac
+
+# ── Plugins must be installed before they can be mirrored ────────────
+missing=()
+for entry in "${plugins[@]}"; do
+  plugin="${entry%@*}" marketplace="${entry#*@}"
+  cache="$HOME/.claude/plugins/cache/$marketplace/$plugin"
+  if ! compgen -G "$cache/*/" >/dev/null; then
+    missing+=("$entry")
+  fi
+done
+if (( ${#missing[@]} > 0 )); then
+  echo >&2
+  echo "install: these plugins aren't installed on this machine yet:" >&2
+  printf '  %s\n' "${missing[@]}" >&2
+  echo >&2
+  echo "Bootstrap a project from factory-repo-template first (open claude there, accept" >&2
+  echo "the trust prompt, run ./scripts/bootstrap.sh), then run this again." >&2
+  exit 1
+fi
+
+# ── Sync jobs ────────────────────────────────────────────────────────
+for entry in "${plugins[@]}"; do
+  run_sync "$entry" install
+done
+
+# ── Next steps ───────────────────────────────────────────────────────
+echo
+say "done. Skill sources to link in Orca:"
+for entry in "${plugins[@]}"; do
+  echo "  $ORCA_SKILLS_DIR/${entry%@*}"
+done
+echo
+echo "Next: ./scripts/render-souls.sh, then create the bots (see README, step 4)."

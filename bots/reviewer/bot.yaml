@@ -1,0 +1,28 @@
+# Reference for creating this bot in Orca. Orca doesn't read this file:
+# copy these settings into the New bot dialog and the bot's settings.
+
+name: Reviewer                # exact: the other prompts @mention this name
+agent: Claude Code
+model: Opus 5.5               # claude-opus-5-5; never weaker than the Coder's model
+computer: Local Mac
+
+# Prompt: render with ./scripts/render-souls.sh, then paste out/reviewer/SOUL.md
+# (or ./scripts/render-souls.sh --copy reviewer).
+soul: bots/reviewer/SOUL.md
+
+# Skill sources to link (created by ./scripts/install.sh).
+# Repo conventions come from each repo's .claude/skills, loaded when the
+# Reviewer checks out the branch in the repo's worktree.
+skill_sources:
+  - ~/orca-skills/mattpocock-skills
+  - ~/orca-skills/agent-skills
+
+# GitHub account: GITHUB_REVIEWER_ACCOUNT in config.env. Keep it separate from
+# the Coder's account: GitHub doesn't let an account approve a PR it opened.
+
+rooms: every "<project> build" room
+
+# Starts work when:
+#   mode 1: the Coder posts "@Reviewer review branch spec-N against spec #N"
+#   mode 2: you post "@Reviewer review <PR link>"
+# Hands off to: Coder (one fix round, then APPROVED), or you (blocked, or a mode 2 verdict).

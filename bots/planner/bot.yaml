@@ -1,0 +1,22 @@
+# Reference for creating this bot in Orca. Orca doesn't read this file:
+# copy these settings into the New bot dialog and the bot's settings.
+
+name: Planner                 # exact: the other prompts @mention this name
+agent: Claude Code
+model: Opus 5.5               # claude-opus-5-5
+computer: Local Mac
+
+# Prompt: render with ./scripts/render-souls.sh, then paste out/planner/SOUL.md
+# (or ./scripts/render-souls.sh --copy planner).
+soul: bots/planner/SOUL.md
+
+# Skill sources to link (created by ./scripts/install.sh).
+# The Planner reads each repo's CLAUDE.md, GLOSSARY.md and ADRs directly,
+# so it needs no repo skills and no addyosmani skills.
+skill_sources:
+  - ~/orca-skills/mattpocock-skills
+
+rooms: every "<project> build" room
+
+# Starts work when: you @mention it in a room.
+# Hands off to: Coder, only after you answer "forward".

@@ -1,0 +1,35 @@
+# Models
+
+Which model each bot runs, and why.
+
+| Bot | Model | Model ID | Why |
+| --- | --- | --- | --- |
+| Planner | Opus 5.5 | `claude-opus-5-5` | Few tokens, high leverage. A wrong spec wastes every run after it. |
+| Coder | Sonnet 5.5 | `claude-sonnet-5-5` | Spends most of the tokens, on work a spec has already narrowed down. |
+| Reviewer | Opus 5.5 | `claude-opus-5-5` | Must be at least as strong as the Coder, or it can't catch what the Coder missed. |
+
+Set the model in each bot's settings in Orca. `bots/<bot>/bot.yaml` records the choice.
+
+## The principle
+
+Spend the strong model where a mistake is expensive and the token count is low: deciding what to build (Planner) and deciding whether it's right (Reviewer). Spend the faster model where the volume is: writing the code to a spec that already says what done looks like.
+
+A Reviewer on a different model from the Coder is also a more independent check. The same model tends to miss the same things it got wrong.
+
+## When to change a model
+
+**Coder to Opus 5.5, for one task.** When it fails review twice on something genuinely hard (a tricky concurrency bug, a subtle data migration), not when the spec was unclear. An unclear spec needs a better spec, not a stronger coder. Switch back afterwards.
+
+**Reviewer.** Never below the Coder's model. If you ever move the Coder to Opus 5.5 for good, the Reviewer stays on Opus 5.5 too.
+
+**Planner.** Keep it on the strongest model you use day to day. Grilling quality decides everything downstream.
+
+## Models not used here
+
+**Haiku 5.5.** Too light for any of these three roles. A good fit for a later, narrow bot: triaging incoming issues, watching CI, summarising a room.
+
+**Fable 5.2.** Not needed for day-to-day work. Worth it for a one-off architecture session, run by you rather than a bot.
+
+## Measuring
+
+The Coder's `Timing:` comment on each spec issue shows how long every step took. Before changing a model for speed, check that the model is actually the slow part: worktree setup and waiting on you often cost more than generation.
