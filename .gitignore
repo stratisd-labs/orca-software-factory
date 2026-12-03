@@ -1,2 +1,8 @@
-# macOS
+# Local settings (copied from config.example.env)
+config.env
+
+# Rendered prompts (scripts/render-souls.sh)
+out/
+
+# OS
 .DS_Store
