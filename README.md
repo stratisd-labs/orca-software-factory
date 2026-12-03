@@ -1,3 +1,204 @@
-# orca-software-factory
+# Orca Software Factory
 
-Planner, Coder and Reviewer bots for Orca: their SOUL.md prompts, model choices, skill-sync and worktree-setup scripts, and the full setup guide.
+Three Claude Code bots in [Orca](https://orca.dev) that take a feature from idea to pull request: a **Planner** that grills you and writes the spec, a **Coder** that builds it on a branch, and a **Reviewer** that checks the branch before any PR exists.
+
+This repo is the factory itself: the bots' prompts, their model choices, and the scripts that keep their skills and worktrees ready. You clone it once per machine. Projects the factory works on start from [factory-repo-template](https://github.com/stratisd-labs/factory-repo-template).
+
+## How it works
+
+```plaintext
+You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
+                     │
+          "Forward to the coder, or leave it?"
+                     │ forward
+                     ▼
+                  Coder ──branch spec-<issue>──▶ Reviewer
+                     ▲                              │
+                     └──── one fix round ───────────┤
+                                                    │ APPROVED
+                                                    ▼
+                                    Coder opens the PR ──▶ CI ──▶ you merge
+```
+
+1. **Planner** reads the repo's `CLAUDE.md`, `GLOSSARY.md` and ADRs, grills you one question at a time, then publishes a spec and tickets using the repo's issue templates. It labels the spec size (S/M/L) and always asks before handing off.
+2. **Coder** checks nobody else owns the spec, builds on branch `spec-<issue>`, runs only the tests it affects, and hands the branch to the Reviewer. No PR yet.
+3. **Reviewer** checks out the branch, builds and tests it locally, reviews it against the spec, and records a Playwright video for UI changes. One fix round, then it approves or blocks and tags you.
+4. On approval the **Coder** opens the PR. CI is the final gate. You merge.
+
+Every step leaves a comment on the spec issue, so the issue is the record of where a task stands. Bots read it to resume after a crash, and the Coder posts a timing summary from those timestamps when it opens the PR.
+
+The Reviewer has a second mode: give it any PR link and it reviews someone else's work, shows you the evidence, and submits the review only after you choose approve, request changes or comment.
+
+Why it's built this way, and how it fails, is in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Requirements
+
+- macOS (the background jobs use launchd)
+- [Orca](https://orca.dev) with Bots enabled
+- [Claude Code](https://code.claude.com), signed in
+- [GitHub CLI](https://cli.github.com) signed in to every account the bots act as
+- At least one repo created from [factory-repo-template](https://github.com/stratisd-labs/factory-repo-template) and bootstrapped on this machine (see that README). Bootstrapping installs the skill plugins this factory copies from.
+
+## Setup
+
+### 1. Clone and configure
+
+```bash
+git clone https://github.com/stratisd-labs/orca-software-factory.git ~/orca-software-factory
+cd ~/orca-software-factory
+cp config.example.env config.env
+```
+
+Edit `config.env`: the GitHub accounts each bot acts as and when to use each one.
+
+### 2. Install the scripts and skill sync
+
+```bash
+./scripts/install.sh
+```
+
+This:
+
+- copies the scripts to `~/bin`
+- checks that both skill plugins are installed (it stops and tells you if they aren't)
+- starts an hourly launchd job per plugin that mirrors its skills into `~/orca-skills/<plugin>/.claude/skills`
+
+Orca bots don't load Claude Code plugins, and they ignore symlinks that point outside a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). The mirror gives them real skill folders they can read, and the hourly job keeps them on the plugins' latest versions.
+
+### 3. Render the prompts
+
+```bash
+./scripts/render-souls.sh
+```
+
+This fills the placeholders in `bots/*/SOUL.md` from `config.env` and writes the results to `out/<bot>/SOUL.md`.
+
+### 4. Create the bots in Orca
+
+Create one bot per folder in `bots/`. Use these names exactly: the prompts hand work to each other by `@name`.
+
+| Bot | Agent | Model | Skill sources to link |
+| --- | --- | --- | --- |
+| `Planner` | Claude Code | Opus 5.5 | `~/orca-skills/mattpocock-skills` |
+| `Coder` | Claude Code | Sonnet 5.5 | `~/orca-skills/mattpocock-skills`, `~/orca-skills/agent-skills` |
+| `Reviewer` | Claude Code | Opus 5.5 | `~/orca-skills/mattpocock-skills`, `~/orca-skills/agent-skills` |
+
+For each bot, paste `out/<bot>/SOUL.md` as its description, then check that its `SOUL.md` in Orca holds the full prompt. `bots/<bot>/bot.yaml` records the same settings for reference.
+
+Then check what each bot can see. In its chat, ask: `List the skills you can use.` The Planner should list `to-spec` and `grill-with-docs`. The Coder and Reviewer should also list `frontend-ui-engineering` and `security-and-hardening`.
+
+### 5. Add each project
+
+A room is per **project**, not per repo. The same three bots serve every room.
+
+1. In Orca, add each of the project's repos and set each one's **Setup Script** to `scripts/worktree-setup.sh`.
+2. Create one group room named `<project> build` and add `Planner`, `Coder` and `Reviewer`.
+
+**Single-repo project.** The project and the repo share a name, for example `my-project build` for the repo `my-project`. Issues are written `#42`, branches `spec-42`.
+
+**Multi-repo project.** For example `my-project-backend` and `my-project-web` share one room, `my-project build`, so one spec can cover a whole feature:
+
+- **One lead repo holds the spec.** Usually the backend. Each ticket lives in the repo it changes, as a sub-issue of the spec.
+- **Contract first.** API and contract tickets block the UI tickets that use them.
+- **One repo per hand-off.** The Coder builds one repo's tickets, the Reviewer reviews that branch, and the Coder opens that repo's PR before moving to the next repo. A UI branch is reviewed against the backend branch it depends on, not against `main`.
+- **Full references everywhere.** Issues are written `owner/repo#42`, so `#42` in two repos can't be confused, and branches are named after the spec's repo and number, for example `spec-my-project-backend-42` in both repos.
+
+Keep each repo's conventions in its own `.claude/skills/`. The Coder works inside one repo's worktree at a time, so it only ever picks up that repo's rules.
+
+## Using it
+
+**Start a task.** In the project's room:
+
+```plaintext
+@Planner [my-project] add date filters to the bookings list
+```
+
+Stay for the grilling. When the spec is ready the Planner asks whether to forward it to the Coder or leave it as a ticket.
+
+**Build a ticket you left earlier.**
+
+```plaintext
+@Coder implement spec #42 (size S)
+```
+
+**Review someone else's PR.**
+
+```plaintext
+@Reviewer review https://github.com/owner/repo/pull/17
+```
+
+The Reviewer shows you its findings and asks: approve, request changes, or comment only? Nothing reaches GitHub until you answer.
+
+**Run tasks in parallel.** Post each task as its own top-level message, not as a reply. Grill one at a time, and don't run two tasks that touch the same shared package together: they collide at merge.
+
+**Resume after a crash.** Post the same request again. The bot reads the spec issue's comments and continues from the last recorded step. If a branch already exists, the Coder asks whether to resume or leave it.
+
+## Safety rules built into the prompts
+
+- The Planner never forwards without asking you.
+- One fix round between Coder and Reviewer. A second failure labels the spec `blocked` and tags you.
+- The Coder never guesses: if the spec is unclear it comments on the issue and stops.
+- The Reviewer never fixes code and never picks a verdict on someone else's PR.
+- Each bot has an allowed list and a never list of skills, so overlapping skills from the two plugins don't both fire.
+
+Orca group rooms have no hand-off limit: a chain runs until someone presses **Stop**. The one-fix-round rule is the only automatic brake. If two bots start bouncing work back and forth, press Stop.
+
+## Repository layout
+
+```plaintext
+orca-software-factory/
+├── README.md
+├── ARCHITECTURE.md              # roles, hand-offs, state on the spec issue, brakes, failure modes
+├── CHANGELOG.md                 # every prompt change, so behaviour changes can be traced
+├── LICENSE
+├── config.example.env           # GitHub accounts and when each is used
+├── bots/
+│   ├── planner/
+│   │   ├── SOUL.md              # prompt, with {{GITHUB_*}} placeholders
+│   │   └── bot.yaml             # agent, model, skill sources (reference)
+│   ├── coder/
+│   │   ├── SOUL.md
+│   │   └── bot.yaml
+│   └── reviewer/
+│       ├── SOUL.md
+│       └── bot.yaml
+├── scripts/
+│   ├── install.sh               # scripts to ~/bin, checks plugins, starts skill sync
+│   ├── render-souls.sh          # fills placeholders, writes out/<bot>/SOUL.md
+│   ├── orca-skill-sync.sh       # mirrors a plugin's skills for the bots (launchd)
+│   └── orca-worktree-setup.sh   # clones node_modules, .env and caches into new worktrees
+└── docs/
+    ├── models.md                # model per bot and why
+    ├── skills.md                # each bot's allowed and never-used skills, and why
+    └── troubleshooting.md
+```
+
+## Updating
+
+```bash
+cd ~/orca-software-factory
+git pull
+./scripts/install.sh
+./scripts/render-souls.sh
+```
+
+Paste any changed `out/<bot>/SOUL.md` into that bot. `CHANGELOG.md` says which prompts changed.
+
+The skill plugins update themselves: the mattpocock plugin through Anthropic's official marketplace, the addyosmani plugin through the `autoUpdate` setting in each project, and the hourly sync carries both to the bots. When a bot suddenly behaves differently, check the plugins' recent changes before your prompts.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| A bot says it doesn't have a skill | Its skill source isn't linked, or the sync hasn't run. Run `~/bin/orca-skill-sync.sh` and check `~/orca-skills/`. |
+| `install.sh` says a plugin is missing | No repo is bootstrapped on this machine yet. Bootstrap one from the template. |
+| A skill is only found as `/plugin:skill` | Plugin skills can carry a prefix in normal Claude Code sessions. Name it with the prefix in the prompt. |
+| The Coder says the spec is already started | A branch `spec-<issue>` exists. Answer resume or leave. |
+| A new worktree is slow to start | The main checkout's lockfile differs from the branch's, so dependencies were installed instead of cloned. Update the main checkout. |
+| CI fails after the Reviewer approved | The Reviewer's local checks miss something CI runs. Add it to the repo's `CLAUDE.md` commands. |
+
+More in [docs/troubleshooting.md](docs/troubleshooting.md).
+
+## Credits
+
+Skills from [mattpocock/skills](https://github.com/mattpocock/skills) and [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), both MIT.
