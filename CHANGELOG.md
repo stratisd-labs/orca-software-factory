@@ -6,6 +6,11 @@ After changing a prompt: run `./scripts/render-souls.sh`, paste the bot's new `S
 
 ## [Unreleased]
 
+### Added
+
+- Windows support, not yet tested on Windows: `scripts/orca-skill-sync.ps1` and `scripts/orca-worktree-setup.ps1` (Windows PowerShell 5.1 and 7), a click-through guide in `docs/windows-setup.md` with Task Scheduler for the hourly sync, Windows entries in `docs/troubleshooting.md`, and tests under `tests/`. The prompts are unchanged. factory-repo-template gets `scripts/bootstrap.ps1` and `scripts/worktree-setup.ps1` to match.
+- README note on what keeps working on macOS if you delete your clone of the factory.
+
 ## [0.1.0] - 2026-12-03
 
 First version.

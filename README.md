@@ -33,13 +33,15 @@ Why it's built this way, and how it fails, is in [ARCHITECTURE.md](ARCHITECTURE.
 
 ## Requirements
 
-- macOS (the background jobs use launchd)
+- macOS (the background jobs use launchd), or Windows 10 or 11 with the [Windows guide](docs/windows-setup.md) instead of `install.sh`. The Windows path is not yet tested on Windows.
 - [Orca](https://orca.dev) with Bots enabled
 - [Claude Code](https://code.claude.com), signed in
 - [GitHub CLI](https://cli.github.com) signed in to every account the bots act as
 - At least one repo created from [factory-repo-template](https://github.com/stratisd-labs/factory-repo-template) and bootstrapped on this machine (see that README). Bootstrapping installs the skill plugins this factory copies from.
 
 ## Setup
+
+These steps are for macOS. On Windows, follow [docs/windows-setup.md](docs/windows-setup.md): the same steps with PowerShell scripts and Task Scheduler, and no bash.
 
 ### 1. Clone and configure
 
@@ -62,6 +64,8 @@ This:
 - copies the scripts to `~/bin`
 - checks that both skill plugins are installed (it stops and tells you if they aren't)
 - starts an hourly launchd job per plugin that mirrors its skills into `~/orca-skills/<plugin>/.claude/skills`
+
+**If you delete the clone later:** the hourly sync jobs and worktree setup keep working, because they run from `~/bin` and write to `~/orca-skills`, and the pasted prompts live in Orca. Updating and uninstalling need the clone and your `config.env` (`git pull`, `install.sh`, `render-souls.sh`, `install.sh --uninstall`). `config.env` is git-ignored, so deleting the folder deletes it too: keep a copy somewhere first.
 
 Orca bots don't load Claude Code plugins, and they ignore symlinks that point outside a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). The mirror gives them real skill folders they can read, and the hourly job keeps them on the plugins' latest versions.
 
@@ -166,9 +170,13 @@ orca-software-factory/
 │   ├── install.sh               # scripts to ~/bin, checks plugins, starts skill sync
 │   ├── render-souls.sh          # fills placeholders, writes out/<bot>/SOUL.md
 │   ├── orca-skill-sync.sh       # mirrors a plugin's skills for the bots (launchd)
-│   └── orca-worktree-setup.sh   # clones node_modules, .env and caches into new worktrees
+│   ├── orca-skill-sync.ps1      # the same, for Windows (Task Scheduler)
+│   ├── orca-worktree-setup.sh   # clones node_modules, .env and caches into new worktrees
+│   └── orca-worktree-setup.ps1  # the same, for Windows
+├── tests/                       # tests for the Windows scripts: pwsh tests/run.ps1
 └── docs/
     ├── models.md                # model per bot and why
+    ├── windows-setup.md         # click-through setup for Windows
     ├── skills.md                # each bot's allowed and never-used skills, and why
     └── troubleshooting.md
 ```
@@ -190,6 +198,7 @@ The skill plugins update themselves: the mattpocock plugin through Anthropic's o
 
 | Symptom | Likely cause |
 | --- | --- |
+| Something fails on Windows | See [Windows](docs/troubleshooting.md#windows): plugin cache missing, scheduled task not running, Setup Script not found, script blocked by the execution policy. |
 | A bot says it doesn't have a skill | Its skill source isn't linked, or the sync hasn't run. Run `~/bin/orca-skill-sync.sh` and check `~/orca-skills/`. |
 | `install.sh` says a plugin is missing | No repo is bootstrapped on this machine yet. Bootstrap one from the template. |
 | A skill is only found as `/plugin:skill` | Plugin skills can carry a prefix in normal Claude Code sessions. Name it with the prefix in the prompt. |

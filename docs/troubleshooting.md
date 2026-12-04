@@ -11,10 +11,33 @@ Run `cp config.example.env config.env` and fill it in.
 The sync copies from Claude Code's plugin cache, which only fills when a plugin is installed. Bootstrap one project from factory-repo-template on this machine: open `claude` in it, accept the trust prompt, run `./scripts/bootstrap.sh`. Then run `./scripts/install.sh` again.
 
 **`install: macOS only`**
-The sync jobs use launchd. On another OS, run `~/bin/orca-skill-sync.sh` yourself (from cron, for example) with `PLUGIN`, `MARKETPLACE` and `DEST` set.
+The sync jobs use launchd. On Windows, follow [windows-setup.md](windows-setup.md). On Linux, run `~/bin/orca-skill-sync.sh` yourself (from cron, for example) with `PLUGIN`, `MARKETPLACE` and `DEST` set.
 
 **A script fails with a syntax error on a fresh Mac**
 macOS ships bash 3.2. The scripts are written for it, but if you hit something they missed, run the script with Homebrew's bash (`/opt/homebrew/bin/bash scripts/install.sh`) and report it.
+
+## Windows
+
+The Windows path is [not yet tested on Windows](windows-setup.md). Start with the symptom.
+
+**Plugin cache missing: `orca-skill-sync: no installed versions under ...`**
+The mirror copies from Claude Code's plugin cache, which only fills when a plugin is installed. Bootstrap one project made from factory-repo-template: open `claude` in it, accept the trust prompt, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1`. Then check `Get-ChildItem $HOME\.claude\plugins\cache`: it should list a folder for the plugin's marketplace, with the plugin in it. If the folder is somewhere else on your machine, pass `-CacheRoot <that folder>` to the mirror and add it to the scheduled task's arguments.
+
+**The scheduled task doesn't run**
+Check what Task Scheduler recorded:
+```powershell
+Get-ScheduledTaskInfo -TaskName 'orca-skill-sync mattpocock-skills' | Format-List LastRunTime, LastTaskResult
+```
+- `LastTaskResult` is `0`: it ran. Look at `.plugin-version` in `%USERPROFILE%\orca-skills\<plugin>`.
+- `1`: the script failed. Run the exact command from the task's Actions tab in PowerShell and read its error.
+- `0x80070002` or `0x2`: Task Scheduler can't find the file. Use the full path (`C:\Users\<you>\bin\orca-skill-sync.ps1`) in the arguments.
+- `LastRunTime` never changes: the task is disabled, or it only runs while you are logged on and you weren't. Enable it, and tick **Run task as soon as possible after a scheduled start is missed** on its Settings tab.
+
+**Setup Script not found, or the worktree is slow**
+Orca's Setup Script for the repo must be `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\worktree-setup.ps1`, run from the repo's root. If the repo has no `scripts\worktree-setup.ps1`, copy it from factory-repo-template. If it prints `worktree-setup: ... orca-worktree-setup.ps1 not found; skipping`, copy `orca-worktree-setup.ps1` from the factory's `scripts` folder to `%USERPROFILE%\bin` (or set `ORCA_FACTORY_BIN`). If Orca refuses the command, try the bare path `scripts\worktree-setup.ps1`.
+
+**A script is blocked: "running scripts is disabled on this system" or "is not digitally signed"**
+Windows' execution policy blocks `.ps1` files that you start by name. Start them with `-ExecutionPolicy Bypass`, as the guide's commands do: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script>`. That applies to one command only and changes no setting. If a script you downloaded in a browser is blocked as "from the internet", run `Unblock-File <script>` once.
 
 ## Rendering prompts
 
