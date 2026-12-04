@@ -46,7 +46,7 @@ function Get-ThisShell {
 }
 
 # Run a script in a child PowerShell. Returns ExitCode, Out and Err.
-function Invoke-Script([string]$Path, [string[]]$Arguments = @(), [hashtable]$Environment = @{}) {
+function Invoke-Script([string]$Path, [string[]]$Arguments = @(), [hashtable]$Environment = @{}, [string]$WorkingDirectory = (Get-Location).Path) {
   $outFile = [System.IO.Path]::GetTempFileName()
   $errFile = [System.IO.Path]::GetTempFileName()
   $saved = @{}
@@ -56,7 +56,7 @@ function Invoke-Script([string]$Path, [string[]]$Arguments = @(), [hashtable]$En
   }
   try {
     $argList = @('-NoProfile', '-NonInteractive', '-File', $Path) + $Arguments
-    $p = Start-Process -FilePath (Get-ThisShell) -ArgumentList $argList -Wait -PassThru -NoNewWindow `
+    $p = Start-Process -FilePath (Get-ThisShell) -ArgumentList $argList -Wait -PassThru -NoNewWindow -WorkingDirectory $WorkingDirectory `
       -RedirectStandardOutput $outFile -RedirectStandardError $errFile
     return [pscustomobject]@{
       ExitCode = $p.ExitCode
