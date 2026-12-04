@@ -1,0 +1,186 @@
+# Windows setup
+
+> **Not yet tested on Windows.** The Windows scripts are tested on macOS under PowerShell 7, with a check that they use nothing Windows PowerShell 5.1 lacks. Nobody has run this guide on a real Windows machine yet. If you are the first, work through the [first-user checklist](#first-user-checklist) at the end and report what broke.
+
+This takes you from nothing to three working bots on Windows 10 or 11 without running any bash script. It follows the same steps as the macOS setup in the [README](../README.md#setup), with PowerShell scripts and Task Scheduler in place of `install.sh` and launchd.
+
+Everything below uses the Windows PowerShell that comes with Windows (5.1). PowerShell 7 works too. Where a command needs to be run, open **Windows PowerShell** from the Start menu. You never need to run as administrator.
+
+## What you need first
+
+| Tool | Check it | Get it |
+| --- | --- | --- |
+| [Orca](https://orca.dev) with Bots enabled | Open it | orca.dev |
+| [Claude Code](https://code.claude.com), signed in | `claude --version` | code.claude.com |
+| [GitHub CLI](https://cli.github.com), signed in to every account the bots act as | `gh auth status` | cli.github.com |
+| Git | `git --version` | git-scm.com |
+| Windows PowerShell 5.1 | `$PSVersionTable.PSVersion` | Already part of Windows |
+
+## 1. Get the factory and fill in `config.env`
+
+```powershell
+git clone https://github.com/stratisd-labs/orca-software-factory.git $HOME\orca-software-factory
+cd $HOME\orca-software-factory
+Copy-Item config.example.env config.env
+notepad config.env
+```
+
+Fill in the GitHub accounts, as the comments in the file say. Only the `GITHUB_*` lines matter on Windows. The rest of `config.env` is read by `install.sh`, which you don't run. Keep a copy of `config.env` somewhere safe: it is git-ignored, so deleting the folder deletes it.
+
+## 2. Install the skill plugins
+
+The factory mirrors skills from two Claude Code plugins, so they have to be installed first. Bootstrap one project made from [factory-repo-template](https://github.com/stratisd-labs/factory-repo-template):
+
+```powershell
+cd C:\path\to\your\project      # a clone of a repo made from the template
+claude                          # accept the trust prompt, then exit
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1
+```
+
+It installs `mattpocock-skills@claude-plugins-official` and `agent-skills@addy-agent-skills` at project scope, skips any already installed, and lists the plugins when it is done. Re-running is safe.
+
+`-ExecutionPolicy Bypass` only applies to that one command. It lets a script run that Windows would otherwise block. See [Troubleshooting](troubleshooting.md#windows).
+
+## 3. Put the scripts in your bin folder
+
+```powershell
+New-Item -ItemType Directory -Force $HOME\bin | Out-Null
+Copy-Item $HOME\orca-software-factory\scripts\orca-skill-sync.ps1 $HOME\bin\
+Copy-Item $HOME\orca-software-factory\scripts\orca-worktree-setup.ps1 $HOME\bin\
+```
+
+Projects and Task Scheduler call the scripts from `%USERPROFILE%\bin` (`C:\Users\<you>\bin`), so they keep working if you later delete the clone.
+
+## 4. Run the skill mirror once for each plugin
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin mattpocock-skills -Marketplace claude-plugins-official
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin agent-skills -Marketplace addy-agent-skills
+```
+
+Each prints a line like `orca-skill-sync: 14 skills from mattpocock-skills 1.2.0 -> C:\Users\<you>\orca-skills\mattpocock-skills\.claude\skills`.
+
+Orca bots don't load Claude Code plugins, so the script copies the newest installed version's skills, flattened, into `%USERPROFILE%\orca-skills\<plugin>\.claude\skills`. That folder is what you link to the bots in step 7.
+
+If it says `no installed versions under ...`, the plugin isn't installed on this machine yet. Go back to step 2.
+
+## 5. Repeat the mirror every hour with Task Scheduler
+
+The mirror runs once each time you start it. Task Scheduler starts it every hour, so the bots keep up with plugin updates. Make **one task per plugin**, so two tasks.
+
+First get your home folder, since Task Scheduler is simplest with full paths:
+
+```powershell
+$HOME
+```
+
+Below, `C:\Users\<you>` stands for that.
+
+1. Press the Start key, type **Task Scheduler**, open it.
+2. In the right-hand **Actions** pane, click **Create Task…** (not "Create Basic Task").
+3. **General** tab:
+   - **Name:** `orca-skill-sync mattpocock-skills`
+   - Leave **Run only when user is logged on** selected.
+4. **Triggers** tab → **New…**:
+   - **Begin the task:** On a schedule, **Daily**, starting now.
+   - Tick **Repeat task every:** and choose **1 hour** (type it in if it isn't listed), **for a duration of:** **Indefinitely**.
+   - Tick **Enabled**, then **OK**.
+5. **Actions** tab → **New…**:
+   - **Action:** Start a program
+   - **Program/script:** `powershell.exe`
+   - **Add arguments:**
+     ```text
+     -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<you>\bin\orca-skill-sync.ps1" -Plugin mattpocock-skills -Marketplace claude-plugins-official
+     ```
+   - **OK**.
+6. **Settings** tab: tick **Run task as soon as possible after a scheduled start is missed**, then **OK** to save.
+7. Do it again for the second plugin. Name: `orca-skill-sync agent-skills`. Arguments:
+   ```text
+   -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<you>\bin\orca-skill-sync.ps1" -Plugin agent-skills -Marketplace addy-agent-skills
+   ```
+
+**Confirm it ran.** Right-click a task and choose **Run**, then check it:
+
+```powershell
+Get-ScheduledTaskInfo -TaskName 'orca-skill-sync mattpocock-skills' | Format-List LastRunTime, LastTaskResult
+```
+
+`LastTaskResult : 0` and a `LastRunTime` of just now means it worked. The mirror's `.plugin-version` file in `%USERPROFILE%\orca-skills\<plugin>` also gets a new modified time on every run. Anything other than `0` is in [Troubleshooting](troubleshooting.md#windows).
+
+## 6. Fill in the prompts by hand
+
+On macOS, `render-souls.sh` fills three placeholders in each bot's prompt from `config.env`. On Windows you do it yourself, in a copy of each prompt:
+
+1. In File Explorer, open `%USERPROFILE%\orca-software-factory\bots\<bot>\SOUL.md` for `planner`, `coder` and `reviewer`.
+2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. Each file has exactly one placeholder (`{{GITHUB_IDENTITY}}` in the Planner's and Coder's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's).
+3. Save each under a new name, not over the original, so a later `git pull` still works: for example `SOUL.rendered.md` in the same folder, or in a folder of your own.
+
+`DEFAULT` is `GITHUB_DEFAULT_ACCOUNT`, `REVIEWER` is `GITHUB_REVIEWER_ACCOUNT`, `ALT` is `GITHUB_ALT_ACCOUNT` and `OWNER` is `GITHUB_ALT_OWNERS` (several owners are joined as in the last row).
+
+| Your setup | `{{GITHUB_IDENTITY}}` (Planner, Coder) | `{{GITHUB_REVIEWER_IDENTITY}}` (Reviewer) |
+| --- | --- | --- |
+| One account, plus a reviewer account | `act as @DEFAULT.` | `act as @REVIEWER.` |
+| Plus an optional second account for one owner | `act as @DEFAULT by default, and as @ALT in repos owned by OWNER.` | `act as @REVIEWER by default, and as @ALT in repos owned by OWNER.` |
+| The second account for several owners | the same, with the owners written `a or b`, or `a, b or c` | the same |
+
+Use two different accounts for the Coder and the Reviewer: GitHub won't let an account approve its own pull request.
+
+Leave no `{{...}}` behind. Search each file for `{{` before you save.
+
+## 7. Create the bots and rooms in Orca
+
+Follow [README step 4](../README.md#4-create-the-bots-in-orca) for the three bots (names exactly `Planner`, `Coder`, `Reviewer`, with the models in the table there). Differences on Windows:
+
+- **Prompt:** paste the filled-in copy from step 6, not `out\<bot>\SOUL.md`.
+- **Skill sources to link:**
+
+  | Bot | Link |
+  | --- | --- |
+  | `Planner` | `C:\Users\<you>\orca-skills\mattpocock-skills` |
+  | `Coder` | `C:\Users\<you>\orca-skills\mattpocock-skills` and `C:\Users\<you>\orca-skills\agent-skills` |
+  | `Reviewer` | `C:\Users\<you>\orca-skills\mattpocock-skills` and `C:\Users\<you>\orca-skills\agent-skills` |
+
+- **Check:** in each bot's chat ask `List the skills you can use.` The Planner should list `to-spec` and `grill-with-docs`. The Coder and Reviewer should also list `frontend-ui-engineering` and `security-and-hardening`.
+
+Then add each project, as in [README step 5](../README.md#5-add-each-project). The Windows difference is the repo's **Setup Script**. In Orca, set it to:
+
+```text
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\worktree-setup.ps1
+```
+
+That file comes from the repo's template (`scripts\worktree-setup.ps1`). It runs `%USERPROFILE%\bin\orca-worktree-setup.ps1` from step 3, which copies `node_modules`, `.env` files and the Angular cache from the main checkout into each new worktree. If `orca-worktree-setup.ps1` isn't in your bin folder it skips quietly, and each worktree does a normal install instead. If your repo was made before the template had the Windows files, copy `scripts\worktree-setup.ps1` from [factory-repo-template](https://github.com/stratisd-labs/factory-repo-template) into it.
+
+Windows has no copy-on-write clone, so the copy takes disk space and a little time. It is still much faster than an install. When `node_modules` holds links into the main checkout (pnpm and workspace installs often do), the script installs instead of copying.
+
+## Updating
+
+```powershell
+cd $HOME\orca-software-factory
+git pull
+Copy-Item scripts\orca-skill-sync.ps1 $HOME\bin\ -Force
+Copy-Item scripts\orca-worktree-setup.ps1 $HOME\bin\ -Force
+```
+
+Then redo step 6 for any prompt `CHANGELOG.md` says changed, and paste it into that bot. The scheduled tasks pick up the new script file by themselves. The plugins update on their own, and the hourly tasks carry their new skills to the bots.
+
+## Uninstalling
+
+```powershell
+Unregister-ScheduledTask -TaskName 'orca-skill-sync mattpocock-skills' -Confirm:$false
+Unregister-ScheduledTask -TaskName 'orca-skill-sync agent-skills' -Confirm:$false
+Remove-Item $HOME\bin\orca-skill-sync.ps1, $HOME\bin\orca-worktree-setup.ps1
+```
+
+The mirrored skills in `%USERPROFILE%\orca-skills` stay until you delete them. Unlink them from the bots in Orca first. Clear each repo's Setup Script in Orca if you remove the worktree script.
+
+## First-user checklist
+
+You are the first person to follow this on real Windows. Tick each one, and open an issue on the factory repo for any that fail.
+
+- [ ] **Plugin cache found.** After step 2, `Get-ChildItem $HOME\.claude\plugins\cache` lists `claude-plugins-official` and `addy-agent-skills`, each with the plugin folder in it.
+- [ ] **Mirror produced.** After step 4, `Get-ChildItem $HOME\orca-skills\mattpocock-skills\.claude\skills` lists skill folders, and `Get-Content $HOME\orca-skills\mattpocock-skills\.plugin-version` prints a version. Same for `agent-skills`.
+- [ ] **Scripts run on Windows PowerShell 5.1, not just 7.** Steps 2 and 4 ran with `powershell.exe`, which is 5.1, without errors.
+- [ ] **Scheduled task ran.** After step 5, `LastTaskResult` is `0` for both tasks, and still `0` after the next full hour.
+- [ ] **Bots list their skills.** Each bot answers the `List the skills you can use.` check in step 7 correctly.
+- [ ] **A new worktree was set up.** Create a worktree in Orca for a repo with a lockfile. Its Setup Script output ends with `orca-worktree-setup: done in ...s`, and `node_modules` is there without a long install.
+- [ ] **The Setup Script command worked in Orca as written.** The command in step 7 is the whole Setup Script. If it fails, note the error.
