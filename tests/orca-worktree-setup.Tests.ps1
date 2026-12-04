@@ -204,4 +204,9 @@ Test-Case 're-running changes nothing' {
   Assert-Match $r.Out 'copied 0 local file' 'no more local file copies'
 }
 
+Test-Case 'ends with an explicit exit 0 so a stale native exit code is not passed to the caller' {
+  $lines = @(Get-Content -LiteralPath $setup | Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith('#') })
+  Assert-Equal $lines[$lines.Count - 1].Trim() 'exit 0' 'last statement'
+}
+
 Complete-Tests

@@ -232,3 +232,7 @@ foreach ($folder in $localFolders) {
 Write-Log "copied $copied local file(s) and cache folder(s)"
 
 Write-Log "done in $([int][math]::Floor($stopwatch.Elapsed.TotalSeconds))s"
+
+# Native commands above (robocopy returns 1 after a successful copy) leave a nonzero
+# $LASTEXITCODE behind. A script that ends normally would hand that to the caller.
+exit 0
