@@ -115,13 +115,13 @@ On macOS, `render-souls.sh` fills three placeholders in each bot's prompt from `
 2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. Each file has exactly one placeholder (`{{GITHUB_IDENTITY}}` in the Planner's and Coder's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's).
 3. Save each under a new name, not over the original, so a later `git pull` still works: for example `SOUL.rendered.md` in the same folder, or in a folder of your own.
 
-`DEFAULT` is `GITHUB_DEFAULT_ACCOUNT`, `REVIEWER` is `GITHUB_REVIEWER_ACCOUNT`, `ALT` is `GITHUB_ALT_ACCOUNT` and `OWNERS` is `GITHUB_ALT_OWNERS`.
+`DEFAULT` is `GITHUB_DEFAULT_ACCOUNT`, `REVIEWER` is `GITHUB_REVIEWER_ACCOUNT`, `ALT` is `GITHUB_ALT_ACCOUNT` and `OWNER` is `GITHUB_ALT_OWNERS` (several owners are joined as in the last row).
 
 | Your setup | `{{GITHUB_IDENTITY}}` (Planner, Coder) | `{{GITHUB_REVIEWER_IDENTITY}}` (Reviewer) |
 | --- | --- | --- |
 | One account, plus a reviewer account | `act as @DEFAULT.` | `act as @REVIEWER.` |
 | Plus an optional second account for one owner | `act as @DEFAULT by default, and as @ALT in repos owned by OWNER.` | `act as @REVIEWER by default, and as @ALT in repos owned by OWNER.` |
-| The second account for several owners | the same, with `OWNER` written `a or b`, or `a, b or c` | the same |
+| The second account for several owners | the same, with the owners written `a or b`, or `a, b or c` | the same |
 
 Use two different accounts for the Coder and the Reviewer: GitHub won't let an account approve its own pull request.
 
@@ -183,4 +183,4 @@ You are the first person to follow this on real Windows. Tick each one, and open
 - [ ] **Scheduled task ran.** After step 5, `LastTaskResult` is `0` for both tasks, and still `0` after the next full hour.
 - [ ] **Bots list their skills.** Each bot answers the `List the skills you can use.` check in step 7 correctly.
 - [ ] **A new worktree was set up.** Create a worktree in Orca for a repo with a lockfile. Its Setup Script output ends with `orca-worktree-setup: done in ...s`, and `node_modules` is there without a long install.
-- [ ] **The Setup Script command worked in Orca as written.** If Orca wants a bare file path instead of the command in step 7, note which form worked.
+- [ ] **The Setup Script command worked in Orca as written.** The command in step 7 is the whole Setup Script. If it fails, note the error.
