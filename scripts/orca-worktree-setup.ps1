@@ -181,20 +181,32 @@ if (-not $lockfile) {
 }
 
 if ($install) {
+  $manager = switch ($lockfile) {
+    'pnpm-lock.yaml' { 'pnpm' }
+    'package-lock.json' { 'npm' }
+    'yarn.lock' { 'yarn' }
+    default { 'bun' }
+  }
+  if (-not (Get-Command $manager -ErrorAction SilentlyContinue)) {
+    Stop-Setup "$manager not found: install it, or run the install by hand ($lockfile needs $manager)" 127
+  }
   Push-Location -LiteralPath $wt
-  $ErrorActionPreference = 'Continue'  # package managers print progress on stderr
+  # Package managers print progress on stderr, which must not stop the script. The exit code is checked below.
+  $previousPreference = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
   try {
-    switch ($lockfile) {
-      'pnpm-lock.yaml' { & pnpm install --frozen-lockfile --prefer-offline }
-      'package-lock.json' { & npm ci --prefer-offline --no-audit --no-fund }
-      'yarn.lock' { & yarn install --frozen-lockfile --prefer-offline }
-      'bun.lock' { & bun install --frozen-lockfile }
-      'bun.lockb' { & bun install --frozen-lockfile }
+    switch ($manager) {
+      'pnpm' { & pnpm install --frozen-lockfile --prefer-offline }
+      'npm' { & npm ci --prefer-offline --no-audit --no-fund }
+      'yarn' { & yarn install --frozen-lockfile --prefer-offline }
+      'bun' { & bun install --frozen-lockfile }
     }
-    if ($LASTEXITCODE -ne 0) { Stop-Setup "dependency install failed (exit code $LASTEXITCODE)" $LASTEXITCODE }
+    $installExit = $LASTEXITCODE
   } finally {
+    $ErrorActionPreference = $previousPreference
     Pop-Location
   }
+  if ($installExit -ne 0) { Stop-Setup "dependency install failed (exit code $installExit)" $installExit }
 }
 
 # 2. Git-ignored local files and build caches from the main checkout

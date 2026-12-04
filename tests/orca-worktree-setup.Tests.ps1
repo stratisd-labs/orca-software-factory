@@ -132,6 +132,17 @@ Test-Case 'a failing install fails the setup with that exit code' {
   Assert-Match $r.Err 'dependency install failed \(exit code 3\)' 'message'
 }
 
+Test-Case 'a missing package manager fails clearly with exit code 127' {
+  $r0 = New-Repos 'pnpm-lock.yaml' $false
+  $only = Join-Path $r0.Work 'only-git'
+  New-Item -ItemType Directory -Path $only | Out-Null
+  & ln -s (Get-Command git).Source (Join-Path $only 'git')
+  $r = Invoke-Setup $r0 @{ PATH = $only }
+  Assert-Equal $r.ExitCode 127 'exit code'
+  Assert-Match $r.Err 'pnpm not found' 'message'
+  Assert-True ($r.Out -notmatch 'done in') 'does not report success'
+}
+
 Test-Case 'no lockfile: skips dependencies' {
   $r0 = New-Repos '' $true
   $r = Invoke-Setup $r0
