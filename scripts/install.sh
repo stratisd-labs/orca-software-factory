@@ -6,8 +6,12 @@
 #   ./scripts/install.sh --uninstall  # stop the sync jobs (mirrored skills and scripts stay)
 #
 # Reads config.env. Needs macOS (the sync jobs use launchd) and Claude Code.
-# Any skill plugin in SKILL_PLUGINS that isn't installed yet is installed here,
-# at user scope, so no project made from factory-repo-template is needed first.
+# Every run brings the setup in line with config.env, so running it again is how
+# you update:
+#   - a skill plugin in SKILL_PLUGINS that isn't installed is installed (user scope),
+#   - an installed one is updated to its latest version (a failed update only warns),
+#   - the bots' skill folders are mirrored from the newest version right away,
+#   - sync jobs of plugins no longer in SKILL_PLUGINS are stopped.
 
 set -euo pipefail
 
@@ -122,11 +126,41 @@ if [[ -n "${CLAUDE_CONFIG_DIR:-}" ]]; then
   say "CLAUDE_CONFIG_DIR is set ($CLAUDE_CONFIG_DIR); ignoring it: plugins are installed in ~/.claude"
 fi
 
+# Newest version folder name in a plugin's cache folder (numeric sort: 1.10.0 > 1.9.0).
+newest_version() {
+  local d
+  for d in "$1"/*/; do
+    [[ -d "$d" ]] && basename "$d"
+  done | sort -V | tail -1
+}
+
+# Refresh a marketplace once per run, before its first plugin is updated.
+refreshed=" "
+refresh_marketplace() {
+  case "$refreshed" in *" $1 "*) return ;; esac
+  refreshed="$refreshed$1 "
+  claude_plugin marketplace update "$1" </dev/null \
+    || say "warning: could not refresh marketplace $1; updating from what is already downloaded"
+}
+
 for entry in "${plugins[@]}"; do
   plugin="${entry%@*}" marketplace="${entry#*@}"
   cache="$HOME/.claude/plugins/cache/$marketplace/$plugin"
   if compgen -G "$cache/*/" >/dev/null; then
-    say "plugin already installed: $entry"
+    # Already installed: update it. stdin is closed so a confirmation that needs a person can't be
+    # answered here; such an update counts as failed. -y is never passed.
+    refresh_marketplace "$marketplace"
+    before="$(newest_version "$cache")"
+    if claude_plugin update "$entry" --scope user </dev/null; then
+      after="$(newest_version "$cache")"
+      if [[ "$after" != "$before" ]]; then
+        say "updated $entry from $before to $after"
+      else
+        say "already up to date: $entry ($before)"
+      fi
+    else
+      say "warning: update failed for $entry (kept $before). To try by hand: claude plugin update $entry --scope user"
+    fi
     continue
   fi
   source_repo="$(marketplace_source "$marketplace")"
@@ -145,11 +179,30 @@ for entry in "${plugins[@]}"; do
   fi
   compgen -G "$cache/*/" >/dev/null \
     || die "installed plugin $plugin, but nothing appeared in $cache"
+  say "installed $entry ($(newest_version "$cache"))"
 done
 
 # ── Sync jobs ────────────────────────────────────────────────────────
+# Installing a job mirrors the newest version first, so updated skills reach the bots in this run.
 for entry in "${plugins[@]}"; do
   run_sync "$entry" install
+done
+
+# Stop this factory's sync jobs for plugins that are no longer in SKILL_PLUGINS. Their mirrored
+# folders and the plugins themselves stay. Only labels made like run_sync's are touched.
+job_prefix="$LAUNCHD_LABEL_PREFIX.orca-skill-sync."
+for plist in "$HOME/Library/LaunchAgents/$job_prefix"*.plist; do
+  [[ -e "$plist" ]] || continue
+  label="$(basename "$plist" .plist)"
+  job_plugin="${label#"$job_prefix"}"
+  wanted=0
+  for entry in "${plugins[@]}"; do
+    [[ "${entry%@*}" == "$job_plugin" ]] && wanted=1
+  done
+  if (( wanted == 0 )); then
+    LABEL="$label" "$BIN_DIR/orca-skill-sync.sh" uninstall
+    say "stopped the sync job of $job_plugin, which is no longer in SKILL_PLUGINS (its mirrored skills and the plugin were left in place)"
+  fi
 done
 
 # ── Next steps ───────────────────────────────────────────────────────

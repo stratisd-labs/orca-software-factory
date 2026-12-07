@@ -175,7 +175,25 @@ Copy-Item scripts\orca-skill-sync.ps1 $HOME\bin\ -Force
 Copy-Item scripts\orca-worktree-setup.ps1 $HOME\bin\ -Force
 ```
 
-Then redo step 6 for any prompt `CHANGELOG.md` says changed, and paste it into that bot. The scheduled tasks pick up the new script file by themselves. The plugins update on their own, and the hourly tasks carry their new skills to the bots.
+Then redo step 6 for any prompt `CHANGELOG.md` says changed, and paste it into that bot. The scheduled tasks pick up the new script file by themselves.
+
+**Update the plugins.** On macOS, `install.sh` does this on every run. On Windows you do the same by hand, in a normal PowerShell window (not one opened inside Orca; or clear `CLAUDE_CONFIG_DIR` first, as in step 2):
+
+```powershell
+Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue
+claude plugin marketplace update
+claude plugin update mattpocock-skills@claude-plugins-official --scope user
+claude plugin update agent-skills@addy-agent-skills --scope user
+```
+
+Then mirror the new versions right away, instead of waiting for the next hourly run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin mattpocock-skills -Marketplace claude-plugins-official
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin agent-skills -Marketplace addy-agent-skills
+```
+
+Each prints the version it mirrored. If you remove a plugin you no longer want, delete its scheduled task as in [Uninstalling](#uninstalling); its mirrored folder and the plugin itself stay until you remove them.
 
 ## Uninstalling
 

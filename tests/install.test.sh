@@ -49,6 +49,18 @@ if [ "$1 $2" = "plugin marketplace" ]; then
   [ -n "$STUB_FAIL_MARKETPLACE" ] && exit 1
   exit 0
 fi
+if [ "$1 $2" = "plugin update" ]; then
+  if [ -t 0 ]; then echo "stdin=tty" >> "$STUB_ENV_LOG"; else echo "stdin=notty" >> "$STUB_ENV_LOG"; fi
+  [ "$3" = "$STUB_FAIL_UPDATE" ] && exit 1
+  plugin="${3%@*}"; market="${3#*@}"
+  case "$STUB_NEW_VERSION" in
+    "$plugin="*)
+      v="${STUB_NEW_VERSION#*=}"
+      mkdir -p "$HOME/.claude/plugins/cache/$market/$plugin/$v/skills/newskill"
+      echo "skill from $v" > "$HOME/.claude/plugins/cache/$market/$plugin/$v/skills/newskill/SKILL.md" ;;
+  esac
+  exit 0
+fi
 if [ "$1 $2" = "plugin install" ]; then
   [ "$3" = "$STUB_FAIL_INSTALL" ] && exit 1
   plugin="${3%@*}"; market="${3#*@}"
@@ -67,6 +79,7 @@ run_install() {
   OUT="$(env -u CLAUDE_CONFIG_DIR ${CCD:+CLAUDE_CONFIG_DIR="$CCD"} \
     HOME="$T/home" PATH="$T/stub:$PATH" STUB_LOG="$T/calls" STUB_ENV_LOG="$T/env" \
     STUB_FAIL_INSTALL="${STUB_FAIL_INSTALL:-}" STUB_FAIL_MARKETPLACE="${STUB_FAIL_MARKETPLACE:-}" \
+    STUB_FAIL_UPDATE="${STUB_FAIL_UPDATE:-}" STUB_NEW_VERSION="${STUB_NEW_VERSION:-}" \
     "$T/repo/scripts/install.sh" 2>&1)"
   RC=$?
 }
@@ -74,6 +87,7 @@ run_install() {
 cache() { mkdir -p "$T/home/.claude/plugins/cache/$1/$2/1.0.0"; }
 calls() { cat "$T/calls"; }
 env_calls() { cat "$T/env"; }
+env_lines() { grep -c '^env ' "$T/env"; }
 
 echo "install.sh"
 
@@ -86,7 +100,7 @@ expect "adds the configured marketplace for the missing plugin" "calls: $(calls)
   call_has 'claude plugin marketplace add addyosmani/agent-skills'
 expect "installs the missing plugin at user scope" "calls: $(calls)" \
   call_has 'claude plugin install agent-skills@addy-agent-skills --scope user'
-expect "skips the plugin that is already installed" "calls: $(calls)" call_lacks 'mattpocock-skills'
+expect "does not reinstall the plugin that is already installed" "calls: $(calls)" call_lacks 'plugin install mattpocock-skills'
 expect "installs the scripts and goes on to the sync jobs" "out: $OUT" exists "$T/home/bin/orca-skill-sync.sh"
 rm -rf "$T"
 
@@ -96,7 +110,8 @@ cache claude-plugins-official mattpocock-skills
 cache addy-agent-skills agent-skills
 run_install
 expect "exits 0 when nothing is missing" "exit $RC: $OUT" rc_is_zero
-expect "makes no claude calls when nothing is missing" "calls: $(calls)" is_empty_file "$T/calls"
+expect "installs nothing and adds no marketplace when nothing is missing" "calls: $(calls)" call_lacks 'plugin install'
+expect "adds no marketplace when nothing is missing" "calls: $(calls)" call_lacks 'marketplace add'
 rm -rf "$T"
 
 # 3. A plugin from a built-in marketplace needs no marketplace add.
@@ -144,7 +159,7 @@ expect "exits 0 with CLAUDE_CONFIG_DIR set" "exit $RC: $OUT" rc_is_zero
 expect "prints a line saying CLAUDE_CONFIG_DIR was ignored and plugins go to ~/.claude" "out: $OUT" \
   out_has "CLAUDE_CONFIG_DIR is set (/some/orca/profile); ignoring it: plugins are installed in ~/.claude"
 expect "prints that line once" "out: $OUT" test "$(grep -c 'CLAUDE_CONFIG_DIR is set' <<< "$OUT")" = 1
-expect "the claude commands do not see CLAUDE_CONFIG_DIR" "env: $(env_calls)" test -n "$(env_calls)" -a "$(grep -c 'CLAUDE_CONFIG_DIR=unset' "$T/env")" = "$(wc -l < "$T/env" | tr -d ' ')"
+expect "the claude commands do not see CLAUDE_CONFIG_DIR" "env: $(env_calls)" test -n "$(env_calls)" -a "$(grep -c 'CLAUDE_CONFIG_DIR=unset' "$T/env")" = "$(env_lines)"
 rm -rf "$T"
 
 # 4e. Without CLAUDE_CONFIG_DIR nothing extra is printed.
@@ -157,11 +172,70 @@ rm -rf "$T"
 # 4f. Every claude plugin call gets the GitHub SSH-to-HTTPS rewrite, and global Git config stays untouched.
 new_sandbox
 run_install
-expect "there were claude calls to check" "calls: $(calls)" test "$(wc -l < "$T/env" | tr -d ' ')" -ge 3
+expect "there were claude calls to check" "calls: $(calls)" test "$(env_lines)" -ge 3
 expect "every claude call sees the https rewrite for git@github.com:" "env: $(env_calls)" \
-  test "$(grep -c 'GIT_CONFIG_COUNT=2 url.https://github.com/.insteadOf=git@github.com: url.https://github.com/.insteadOf=ssh://git@github.com/' "$T/env")" = "$(wc -l < "$T/env" | tr -d ' ')"
+  test "$(grep -c 'GIT_CONFIG_COUNT=2 url.https://github.com/.insteadOf=git@github.com: url.https://github.com/.insteadOf=ssh://git@github.com/' "$T/env")" = "$(env_lines)"
 expect "no global Git config was written" "home: $(ls -A "$T/home")" absent "$T/home/.gitconfig"
 expect "no XDG Git config was written" "home: $(ls -A "$T/home")" absent "$T/home/.config/git"
+rm -rf "$T"
+
+# 8. Updates: a new version is installed, mirrored in the same run and reported; the other is up to date.
+new_sandbox
+cache claude-plugins-official mattpocock-skills
+cache addy-agent-skills agent-skills
+STUB_NEW_VERSION="agent-skills=2.0.0" run_install
+expect "exits 0 on a run that updates a plugin" "exit $RC: $OUT" rc_is_zero
+expect "updates every installed plugin at user scope" "calls: $(calls)" call_has 'claude plugin update mattpocock-skills@claude-plugins-official --scope user'
+expect "updates the second plugin at user scope" "calls: $(calls)" call_has 'claude plugin update agent-skills@addy-agent-skills --scope user'
+expect "refreshes each marketplace first" "calls: $(calls)" call_has 'claude plugin marketplace update addy-agent-skills'
+expect "refreshes the other marketplace too" "calls: $(calls)" call_has 'claude plugin marketplace update claude-plugins-official'
+expect "reports the update from X to Y" "out: $OUT" out_has "updated agent-skills@addy-agent-skills from 1.0.0 to 2.0.0"
+expect "reports the plugin that was already up to date" "out: $OUT" out_has "already up to date: mattpocock-skills@claude-plugins-official (1.0.0)"
+expect "never passes -y or --yes" "calls: $(calls)" call_lacks ' -y'
+expect "never passes --yes either" "calls: $(calls)" call_lacks '--yes'
+expect "closes stdin so a confirmation can't be answered" "env: $(env_calls)" test "$(grep -c 'stdin=tty' "$T/env")" = 0
+expect "mirrors the new version in the same run (version file)" "out: $OUT" \
+  test "$(cat "$T/home/orca-skills/agent-skills/.plugin-version")" = "2.0.0"
+expect "mirrors the new version in the same run (skills)" "out: $OUT" exists "$T/home/orca-skills/agent-skills/.claude/skills/newskill/SKILL.md"
+rm -rf "$T"
+
+# 9. A failed update warns, keeps the old version and still exits 0.
+new_sandbox
+cache claude-plugins-official mattpocock-skills
+cache addy-agent-skills agent-skills
+STUB_FAIL_UPDATE="agent-skills@addy-agent-skills" STUB_NEW_VERSION="agent-skills=2.0.0" run_install
+expect "exits 0 when an update fails" "exit $RC: $OUT" rc_is_zero
+expect "warns that the update failed and which version was kept" "out: $OUT" \
+  out_has "warning: update failed for agent-skills@addy-agent-skills (kept 1.0.0)"
+expect "still updates the other plugin" "calls: $(calls)" call_has 'claude plugin update mattpocock-skills@claude-plugins-official --scope user'
+expect "keeps mirroring the version it has" "out: $OUT" test "$(cat "$T/home/orca-skills/agent-skills/.plugin-version")" = "1.0.0"
+rm -rf "$T"
+
+# 10. A failed marketplace refresh is a warning too.
+new_sandbox
+cache claude-plugins-official mattpocock-skills
+cache addy-agent-skills agent-skills
+STUB_FAIL_MARKETPLACE=1 run_install
+expect "exits 0 when a marketplace refresh fails" "exit $RC: $OUT" rc_is_zero
+expect "warns about the marketplace" "out: $OUT" out_has "warning: could not refresh marketplace"
+rm -rf "$T"
+
+# 11. Sync jobs of plugins no longer in SKILL_PLUGINS are stopped; unrelated jobs and folders stay.
+new_sandbox
+cache claude-plugins-official mattpocock-skills
+cache addy-agent-skills agent-skills
+me="${USER:-$(id -un)}"
+agents="$T/home/Library/LaunchAgents"
+mkdir -p "$agents" "$T/home/orca-skills/oldplug/.claude/skills"
+touch "$agents/com.$me.orca-skill-sync.oldplug.plist" "$agents/com.$me.other-job.plist" "$agents/com.apple.foo.plist"
+run_install
+expect "exits 0 when it cleans up a leftover job" "exit $RC: $OUT" rc_is_zero
+expect "stops and reports the job of a removed plugin" "out: $OUT" out_has "stopped the sync job of oldplug, which is no longer in SKILL_PLUGINS"
+expect "removes that job's plist" "out: $OUT" absent "$agents/com.$me.orca-skill-sync.oldplug.plist"
+expect "leaves the factory jobs of configured plugins" "out: $OUT" exists "$agents/com.$me.orca-skill-sync.agent-skills.plist"
+expect "leaves an unrelated job with the same prefix" "out: $OUT" exists "$agents/com.$me.other-job.plist"
+expect "leaves another vendor's job" "out: $OUT" exists "$agents/com.apple.foo.plist"
+expect "leaves the removed plugin's mirrored folder" "out: $OUT" exists "$T/home/orca-skills/oldplug"
 rm -rf "$T"
 
 # 5. A failed marketplace add is not fatal if the install then works.
