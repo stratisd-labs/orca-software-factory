@@ -202,6 +202,7 @@ for plist in "$HOME/Library/LaunchAgents/$job_prefix"*.plist; do
   if (( wanted == 0 )); then
     LABEL="$label" "$BIN_DIR/orca-skill-sync.sh" uninstall
     say "stopped the sync job of $job_plugin, which is no longer in SKILL_PLUGINS (its mirrored skills and the plugin were left in place)"
+    say "  to remove them: rm -rf \"$ORCA_SKILLS_DIR/$job_plugin\"   and   claude plugin uninstall $job_plugin --scope user"
   fi
 done
 

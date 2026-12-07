@@ -231,6 +231,8 @@ touch "$agents/com.$me.orca-skill-sync.oldplug.plist" "$agents/com.$me.other-job
 run_install
 expect "exits 0 when it cleans up a leftover job" "exit $RC: $OUT" rc_is_zero
 expect "stops and reports the job of a removed plugin" "out: $OUT" out_has "stopped the sync job of oldplug, which is no longer in SKILL_PLUGINS"
+expect "says how to remove the mirrored folder" "out: $OUT" out_has "rm -rf \"$T/home/orca-skills/oldplug\""
+expect "says how to uninstall the plugin" "out: $OUT" out_has "claude plugin uninstall oldplug --scope user"
 expect "removes that job's plist" "out: $OUT" absent "$agents/com.$me.orca-skill-sync.oldplug.plist"
 expect "leaves the factory jobs of configured plugins" "out: $OUT" exists "$agents/com.$me.orca-skill-sync.agent-skills.plist"
 expect "leaves an unrelated job with the same prefix" "out: $OUT" exists "$agents/com.$me.other-job.plist"
