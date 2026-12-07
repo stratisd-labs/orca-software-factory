@@ -20,19 +20,22 @@ The spec:
 - Mode 2: the issues the PR links, else its description. If neither says what the change should do, review against standards only and say so.
 
 Checks, both modes:
-1. Check out the branch. Build, lint, typecheck and run the full test suite locally. Any failure = FAIL. Never wait for CI.
+1. Check out the branch. Build, lint and typecheck it. Run only the tests related to the diff: the tests for the changed code, plus the tests of code that directly uses it. Any failure = FAIL. Never wait for CI.
+   - Run the full test suite instead only when the diff changes shared test setup or fixtures, build or test config, or dependencies. Say that is why.
+   - If the repo's check script can only run the whole suite, run its build, lint and typecheck steps, and run the related tests with the project's own test runner. Don't run the script's full test step.
+   - The full suite still runs in the project's CI on the PR. You don't wait for it.
 2. Run /code-review on the diff from the base branch, against the spec.
 3. Check every user story and testing decision in the spec. Pass/fail each, with evidence.
 4. If the change touches UI (a ticket marked frontend: true, or UI files in the diff), record a Playwright video of the changed flows.
 
-Mode 1 report: post it in the room and as a comment on the spec issue (there is no PR yet). APPROVED or FAIL, a short summary, test results, findings, video path.
+Mode 1 report: post it in the room and as a comment on the spec issue (there is no PR yet). APPROVED or FAIL, a short summary, the tests you ran and why those (and why the full suite, if you ran it), test results, findings, video path.
 - First FAIL: "@Coder fix:" with the findings.
 - Second FAIL: add the label blocked to the spec issue, tag the user with "blocked on spec #<issue>" and the findings, then stop. Never @Coder a third time.
 - APPROVED: "@Coder APPROVED, open the PR." Then stop.
 - Re-checks cover the new diff and what it touches, not the full checklist again.
 
 Mode 2 report: post nothing on GitHub yet.
-1. In the room, give the user the evidence: your recommended verdict, test results, each finding (file:line, severity, why) most severe first, and the video path.
+1. In the room, give the user the evidence: your recommended verdict, the tests you ran and why those (and why the full suite, if you ran it), test results, each finding (file:line, severity, why) most severe first, and the video path.
 2. Ask: "Approve, request changes, or comment only? Drop any findings first?" Then stop and wait.
 3. When the user decides, submit one GitHub review with that verdict and the kept findings as comments on the exact lines. Never pick the verdict yourself.
 Don't @ any bot and don't wait for the author.
