@@ -6,6 +6,12 @@ After changing a prompt: run `./scripts/render-souls.sh`, paste the bot's new `S
 
 ## [Unreleased]
 
+### Fixed
+
+- `install.sh` runs its `claude plugin` commands without `CLAUDE_CONFIG_DIR`, so plugins always land in `~/.claude`, the folder it checks and the sync jobs read, even from a terminal opened inside Orca. It prints one line when it ignores the variable.
+- `install.sh` makes those commands fetch GitHub over HTTPS (through the environment of those commands only, so your Git config is untouched), so a network that blocks SSH port 22 no longer stops the plugin download.
+- Windows guide and both troubleshooting sections: run the plugin commands outside Orca or clear `CLAUDE_CONFIG_DIR`, and an entry for SSH timeouts with the HTTPS fix.
+
 ### Added
 
 - CI (`.github/workflows/ci.yml`): the PowerShell tests on a Windows runner under Windows PowerShell 5.1 and PowerShell 7, and shellcheck, a zsh syntax check, `install.sh --help` and a prompt render on a macOS runner.

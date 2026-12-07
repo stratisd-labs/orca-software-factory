@@ -103,6 +103,25 @@ esac
 # ── Plugins must be installed before they can be mirrored ────────────
 # The mirror copies from Claude Code's plugin cache, which fills when a plugin is
 # installed. Install any that are missing at user scope; they stay enabled.
+# Run `claude plugin ...` the same way every time:
+# - Without CLAUDE_CONFIG_DIR, so plugins land in ~/.claude. That is the folder checked below and
+#   the one the sync jobs read. A terminal opened inside Orca points CLAUDE_CONFIG_DIR at one of
+#   Orca's own Claude profiles, and the plugins would go there instead.
+# - With GitHub's SSH addresses rewritten to HTTPS, through the environment of these commands
+#   only (git 2.31+), so a network that blocks port 22 doesn't stop the download and your own
+#   Git config is not touched.
+claude_plugin() {
+  env -u CLAUDE_CONFIG_DIR \
+    GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_KEY_0="url.https://github.com/.insteadOf" GIT_CONFIG_VALUE_0="git@github.com:" \
+    GIT_CONFIG_KEY_1="url.https://github.com/.insteadOf" GIT_CONFIG_VALUE_1="ssh://git@github.com/" \
+    claude plugin "$@"
+}
+
+if [[ -n "${CLAUDE_CONFIG_DIR:-}" ]]; then
+  say "CLAUDE_CONFIG_DIR is set ($CLAUDE_CONFIG_DIR); ignoring it: plugins are installed in ~/.claude"
+fi
+
 for entry in "${plugins[@]}"; do
   plugin="${entry%@*}" marketplace="${entry#*@}"
   cache="$HOME/.claude/plugins/cache/$marketplace/$plugin"
@@ -114,10 +133,10 @@ for entry in "${plugins[@]}"; do
   if [[ -n "$source_repo" ]]; then
     say "adding marketplace $source_repo"
     # Adding a marketplace that is already added may fail harmlessly; the install below decides.
-    claude plugin marketplace add "$source_repo" || say "note: 'claude plugin marketplace add $source_repo' failed; trying the install anyway"
+    claude_plugin marketplace add "$source_repo" || say "note: 'claude plugin marketplace add $source_repo' failed; trying the install anyway"
   fi
   say "installing plugin $entry"
-  if ! claude plugin install "$entry" --scope user; then
+  if ! claude_plugin install "$entry" --scope user; then
     hint=""
     if [[ -z "$source_repo" ]]; then
       hint=" If '$marketplace' isn't a marketplace Claude Code already knows, add it to SKILL_MARKETPLACES in config.env as $marketplace=owner/repo, then run this again."
