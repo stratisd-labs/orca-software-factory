@@ -83,12 +83,17 @@ Test-Case 'a failed run leaves the old mirror in place and no temp folder behind
   $w = New-TestDir
   New-FakeCache (Join-Path $w 'cache') 'market' 'demo' @{ '1.0.0' = @('s/keep/SKILL.md') }
   [void](Invoke-Sync $w)
-  # A newer version with no skills at all is still a complete (empty) mirror, so break the run
-  # differently: make the version folder unreadable.
+  # A newer version whose skill can't be read, so copying it fails half way.
   $newer = Join-Path (Join-Path (Join-Path (Join-Path $w 'cache') 'market') 'demo') '2.0.0'
   New-File (Join-Path $newer 's/new/SKILL.md')
-  if ($IsWindows -eq $true) { return }  # permissions trick below is for macOS and Linux
-  & chmod 000 (Join-Path (Join-Path $newer 's') 'new')
+  $skillDir = Join-Path (Join-Path $newer 's') 'new'
+  $lock = $null
+  if (Test-OnWindows) {
+    # Hold the file open with no sharing: a copy of it fails.
+    $lock = New-Object System.IO.FileStream((Join-Path $skillDir 'SKILL.md'), 'Open', 'Read', 'None')
+  } else {
+    & chmod 000 $skillDir
+  }
   try {
     $r = Invoke-Sync $w
     Assert-True ($r.ExitCode -ne 0) 'expected a non-zero exit code'
@@ -96,7 +101,7 @@ Test-Case 'a failed run leaves the old mirror in place and no temp folder behind
     $skillsParent = Join-Path (Join-Path $w 'dest') '.claude'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $skillsParent 'skills.tmp'))) 'temp folder was cleaned up'
   } finally {
-    & chmod 755 (Join-Path (Join-Path $newer 's') 'new')
+    if ($lock) { $lock.Dispose() } else { & chmod 755 $skillDir }
   }
 }
 

@@ -5,13 +5,18 @@
 $setup = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts') 'orca-worktree-setup.ps1'
 
 # Fake package managers on PATH. Each call is logged as "<name> <args> @ <cwd>".
-# $STUB_FAIL makes them exit 3.
+# $STUB_FAIL makes them exit 3. Shell scripts on macOS, .cmd files on Windows.
 function New-PackageManagerStubs([string]$Dir) {
   New-Item -ItemType Directory -Path $Dir -Force | Out-Null
   foreach ($name in @('pnpm', 'npm', 'yarn', 'bun')) {
-    $path = Join-Path $Dir $name
-    [System.IO.File]::WriteAllText($path, "#!/bin/sh`necho `"$name `$* @ `$(pwd -P)`" >> `"`$STUB_LOG`"`n[ -n `"`$STUB_FAIL`" ] && exit 3`nexit 0`n")
-    & chmod +x $path
+    if (Test-OnWindows) {
+      $body = "@echo off`r`necho $name %* @ %CD%>> `"%STUB_LOG%`"`r`nif defined STUB_FAIL exit /b 3`r`nexit /b 0`r`n"
+      [System.IO.File]::WriteAllText((Join-Path $Dir "$name.cmd"), $body)
+    } else {
+      $path = Join-Path $Dir $name
+      [System.IO.File]::WriteAllText($path, "#!/bin/sh`necho `"$name `$* @ `$(pwd -P)`" >> `"`$STUB_LOG`"`n[ -n `"`$STUB_FAIL`" ] && exit 3`nexit 0`n")
+      & chmod +x $path
+    }
   }
 }
 
@@ -96,7 +101,7 @@ Test-Case 'different lockfile: installs with pnpm, frozen and offline-first, in 
   Assert-Equal $r.ExitCode 0 "exit code (stderr: $($r.Err))"
   $calls = Get-Calls $r0
   Assert-Equal $calls.Count 1 'one package manager call'
-  Assert-Match $calls[0] '^pnpm install --frozen-lockfile --prefer-offline @ .*/wt$' 'pnpm call'
+  Assert-Match $calls[0] '^pnpm install --frozen-lockfile --prefer-offline\s*@ .*[\\/]wt$' 'pnpm call'
   Assert-True (-not (Test-Path -LiteralPath (Join-Path $r0.Wt 'node_modules'))) 'nothing copied'
   Assert-Match $r.Out 'pnpm-lock\.yaml differs from the main checkout or it has no node_modules: installing' 'report'
 }
@@ -110,10 +115,10 @@ Test-Case 'main checkout without node_modules: installs' {
 
 Test-Case 'uses the repo package manager with the same options as the macOS script' {
   $expected = @{
-    'package-lock.json' = '^npm ci --prefer-offline --no-audit --no-fund @ '
-    'yarn.lock' = '^yarn install --frozen-lockfile --prefer-offline @ '
-    'bun.lock' = '^bun install --frozen-lockfile @ '
-    'bun.lockb' = '^bun install --frozen-lockfile @ '
+    'package-lock.json' = '^npm ci --prefer-offline --no-audit --no-fund\s*@ '
+    'yarn.lock' = '^yarn install --frozen-lockfile --prefer-offline\s*@ '
+    'bun.lock' = '^bun install --frozen-lockfile\s*@ '
+    'bun.lockb' = '^bun install --frozen-lockfile\s*@ '
   }
   foreach ($lock in $expected.Keys) {
     $r0 = New-Repos $lock $false
@@ -134,10 +139,7 @@ Test-Case 'a failing install fails the setup with that exit code' {
 
 Test-Case 'a missing package manager fails clearly with exit code 127' {
   $r0 = New-Repos 'pnpm-lock.yaml' $false
-  $only = Join-Path $r0.Work 'only-git'
-  New-Item -ItemType Directory -Path $only | Out-Null
-  & ln -s (Get-Command git).Source (Join-Path $only 'git')
-  $r = Invoke-Setup $r0 @{ PATH = $only }
+  $r = Invoke-Setup $r0 @{ PATH = (New-GitOnlyPath (Join-Path $r0.Work 'only-git')) }
   Assert-Equal $r.ExitCode 127 'exit code'
   Assert-Match $r.Err 'pnpm not found' 'message'
   Assert-True ($r.Out -notmatch 'done in') 'does not report success'
@@ -184,9 +186,12 @@ Test-Case 'reports what it did and how long it took' {
 
 Test-Case 'links into the main checkout are not copied: it installs instead' {
   $r0 = New-Repos
-  # Like a junction on Windows: an absolute link into the main checkout (real path, as git reports it).
-  $realMain = (& git -C $r0.Main rev-parse --show-toplevel)
-  & ln -s (Join-Path $realMain 'packages/x') (Join-Path $r0.Main 'node_modules/workspace-x')
+  # An absolute link into the main checkout (real path, as git reports it): a junction on Windows, which
+  # is what pnpm and workspace installs create, a symlink elsewhere.
+  $realMain = [System.IO.Path]::GetFullPath((& git -C $r0.Main rev-parse --show-toplevel))
+  $link = Join-Path $r0.Main 'node_modules/workspace-x'
+  $linkTarget = Join-Path $realMain 'packages/x'
+  if (Test-OnWindows) { New-Item -ItemType Junction -Path $link -Target $linkTarget | Out-Null } else { & ln -s $linkTarget $link }
   $r = Invoke-Setup $r0
   Assert-Equal $r.ExitCode 0 "exit code (stderr: $($r.Err))"
   Assert-Equal (Get-Calls $r0).Count 1 'installed'
