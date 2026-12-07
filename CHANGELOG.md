@@ -9,16 +9,13 @@ After changing a prompt: run `./scripts/render-souls.sh`, paste the bot's new `S
 ### Added
 
 - CI (`.github/workflows/ci.yml`): the PowerShell tests on a Windows runner under Windows PowerShell 5.1 and PowerShell 7, and shellcheck, a zsh syntax check, `install.sh --help` and a prompt render on a macOS runner.
+- Windows support, not yet tested on Windows: `scripts/orca-skill-sync.ps1` and `scripts/orca-worktree-setup.ps1` (Windows PowerShell 5.1 and 7), a click-through guide in `docs/windows-setup.md` with Task Scheduler for the hourly sync, Windows entries in `docs/troubleshooting.md`, and tests under `tests/`. The prompts are unchanged. factory-repo-template gets `scripts/bootstrap.ps1` and `scripts/worktree-setup.ps1` to match.
+- README note on what keeps working on macOS if you delete your clone of the factory.
 
 ### Changed
 
 - Windows guide and troubleshooting: Git for Windows with Git Bash is a prerequisite, because the agents run `scripts/check.sh` through it.
 - The bots' `bot.yaml` files say the bot runs on your own computer, Mac or Windows, instead of "Local Mac". `ARCHITECTURE.md` lists the Windows scripts next to the macOS ones.
-
-### Added
-
-- Windows support, not yet tested on Windows: `scripts/orca-skill-sync.ps1` and `scripts/orca-worktree-setup.ps1` (Windows PowerShell 5.1 and 7), a click-through guide in `docs/windows-setup.md` with Task Scheduler for the hourly sync, Windows entries in `docs/troubleshooting.md`, and tests under `tests/`. The prompts are unchanged. factory-repo-template gets `scripts/bootstrap.ps1` and `scripts/worktree-setup.ps1` to match.
-- README note on what keeps working on macOS if you delete your clone of the factory.
 
 ## [0.1.0] - 2026-12-03
 

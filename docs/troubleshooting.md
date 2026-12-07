@@ -40,7 +40,7 @@ Orca's Setup Script for the repo must be `powershell.exe -NoProfile -ExecutionPo
 Windows' execution policy blocks `.ps1` files that you start by name. Start them with `-ExecutionPolicy Bypass`, as the guide's commands do: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script>`. That applies to one command only and changes no setting. If a script you downloaded in a browser is blocked as "from the internet", run `Unblock-File <script>` once.
 
 **`bash` not found, or `scripts/check.sh` won't run**
-The agents run commands, including the project's `scripts/check.sh`, through Git Bash. Install [Git for Windows](https://git-scm.com/download/win) with Git Bash, then open a new PowerShell and check `bash --version`. If it still isn't found, add `C:\Program Files\Git\bin` to your `Path`, and restart Orca and Claude Code so they pick it up.
+The agents run commands, including the project's `scripts/check.sh`, through Git Bash. Install [Git for Windows](https://git-scm.com/download/win) with Git Bash, then open a new PowerShell and check `& 'C:\Program Files\Git\bin\bash.exe' --version` (a bare `bash` may be WSL's, not Git Bash). If it still isn't found, add `C:\Program Files\Git\bin` to your `Path`, and restart Orca and Claude Code so they pick it up.
 
 ## Rendering prompts
 
