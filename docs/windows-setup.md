@@ -74,13 +74,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-syn
 
 Each prints a line like `orca-skill-sync: 14 skills from mattpocock-skills 1.2.0 -> C:\Users\<you>\orca-skills\mattpocock-skills\.claude\skills`.
 
-Orca bots don't load Claude Code plugins, so the script copies the newest installed version's skills, flattened, into `%USERPROFILE%\orca-skills\<plugin>\.claude\skills`. That folder is what you link to the bots in step 7.
+Orca bots don't load Claude Code plugins, so the script copies the newest installed version's skills, flattened, into `%USERPROFILE%\orca-skills\<plugin>\.claude\skills`. That folder is what you add to Orca as a project in step 7 and link to the bots in step 8.
 
 If it says `no installed versions under ...`, the plugin isn't installed on this machine yet. Go back to step 2.
 
 ## 5. Repeat the mirror every hour with Task Scheduler
 
-The mirror runs once each time you start it. Task Scheduler starts it every hour, so the bots keep up with plugin updates. Make **one task per plugin**, so two tasks.
+The mirror runs once each time you start it. Task Scheduler starts it every hour. It only copies the version of each plugin that is already installed; it never downloads a new one. New versions arrive when you follow the [Updating](#updating) steps. Make **one task per plugin**, so two tasks.
 
 First get your home folder, since Task Scheduler is simplest with full paths:
 
@@ -141,22 +141,37 @@ Use two different accounts for the Coder and the Reviewer: GitHub won't let an a
 
 Leave no `{{...}}` behind. Search each file for `{{` before you save.
 
-## 7. Create the bots and rooms in Orca
+## 7. Add the skill folders to Orca as projects
 
-Follow [README step 4](../README.md#4-create-the-bots-in-orca) for the three bots (names exactly `Planner`, `Coder`, `Reviewer`, with the models in the table there). Differences on Windows:
+Orca can only link a **project** to a bot as a skill source, so each mirrored skill folder has to be added to Orca as its own project first. Do this before you create the bots.
+
+1. In Orca, add `C:\Users\<you>\orca-skills\mattpocock-skills` as a project, the same way you add any local folder.
+2. Add `C:\Users\<you>\orca-skills\agent-skills` as a second, separate project.
+
+Or from PowerShell: `orca repo add --path $HOME\orca-skills\mattpocock-skills`, then the same for `agent-skills`.
+
+- **Add the two plugin folders, not `orca-skills` itself.** The parent folder has no `.claude\skills` of its own, so linking it gives a bot nothing.
+- **They need no Setup Script and no room.** They are not code projects.
+- **Never edit them.** The hourly task overwrites their contents.
+
+**Check it worked:** both projects appear in Orca's project list, and each folder holds skills: `Get-ChildItem $HOME\orca-skills\mattpocock-skills\.claude\skills` lists skill folders, and so does the same for `agent-skills`. If a folder is missing or empty, go back to step 4.
+
+## 8. Create the bots and rooms in Orca
+
+Follow [README step 5](../README.md#5-create-the-bots-in-orca) for the three bots: the same four steps (create with the exact name, set agent and model, paste the prompt, link the skill projects), the same warning not to link `agent-skills` to the Planner, and the same skills check. Differences on Windows:
 
 - **Prompt:** paste the filled-in copy from step 6, not `out\<bot>\SOUL.md`.
-- **Skill sources to link:**
+- **Skill projects to link** are the two you added in step 7:
 
   | Bot | Link |
   | --- | --- |
-  | `Planner` | `C:\Users\<you>\orca-skills\mattpocock-skills` |
-  | `Coder` | `C:\Users\<you>\orca-skills\mattpocock-skills` and `C:\Users\<you>\orca-skills\agent-skills` |
-  | `Reviewer` | `C:\Users\<you>\orca-skills\mattpocock-skills` and `C:\Users\<you>\orca-skills\agent-skills` |
+  | `Planner` | `mattpocock-skills` only. **Not `agent-skills`.** |
+  | `Coder` | `mattpocock-skills` and `agent-skills` |
+  | `Reviewer` | `mattpocock-skills` and `agent-skills` |
 
-- **Check:** in each bot's chat ask `List the skills you can use.` The Planner should list `to-spec` and `grill-with-docs`. The Coder and Reviewer should also list `frontend-ui-engineering` and `security-and-hardening`.
+- **Check:** in each bot's chat ask `List the skills you can use.` and compare with [the README's table](../README.md#5-create-the-bots-in-orca). Skills that only start when you type their slash command (`to-spec`, `to-tickets`, `grill-with-docs`, `grill-me` for the Planner; `implement`, `implement-spec` for the Coder) show as linked but not startable. That is expected.
 
-Then add each project, as in [README step 5](../README.md#5-add-each-project). The Windows difference is the repo's **Setup Script**. In Orca, set it to:
+Then add each project, as in [README step 6](../README.md#6-add-each-project). The Windows difference is the repo's **Setup Script**. In Orca, set it to:
 
 ```text
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\worktree-setup.ps1
@@ -197,13 +212,15 @@ Each prints the version it mirrored. If you remove a plugin you no longer want, 
 
 ## Uninstalling
 
+First, in Orca, unlink the skill projects (`mattpocock-skills` and `agent-skills`) from each bot and remove them from Orca, so Orca never points at a folder that is gone. Then:
+
 ```powershell
 Unregister-ScheduledTask -TaskName 'orca-skill-sync mattpocock-skills' -Confirm:$false
 Unregister-ScheduledTask -TaskName 'orca-skill-sync agent-skills' -Confirm:$false
 Remove-Item $HOME\bin\orca-skill-sync.ps1, $HOME\bin\orca-worktree-setup.ps1
 ```
 
-The mirrored skills in `%USERPROFILE%\orca-skills` stay until you delete them. Unlink them from the bots in Orca first. Clear each repo's Setup Script in Orca if you remove the worktree script.
+The mirrored skills in `%USERPROFILE%\orca-skills` stay until you delete them. Clear each repo's Setup Script in Orca if you remove the worktree script.
 
 ## First-user checklist
 
@@ -213,6 +230,8 @@ You are the first person to follow this on real Windows. Tick each one, and open
 - [ ] **Mirror produced.** After step 4, `Get-ChildItem $HOME\orca-skills\mattpocock-skills\.claude\skills` lists skill folders, and `Get-Content $HOME\orca-skills\mattpocock-skills\.plugin-version` prints a version. Same for `agent-skills`.
 - [ ] **Scripts run on Windows PowerShell 5.1, not just 7.** Step 4 ran with `powershell.exe`, which is 5.1, without errors.
 - [ ] **Scheduled task ran.** After step 5, `LastTaskResult` is `0` for both tasks, and still `0` after the next full hour.
-- [ ] **Bots list their skills.** Each bot answers the `List the skills you can use.` check in step 7 correctly.
+- [ ] **Skill folders added as projects.** After step 7, both `mattpocock-skills` and `agent-skills` appear in Orca's project list, each with skills under `.claude\skills`.
+- [ ] **Skill projects linked to each bot.** After step 8, the Planner has `mattpocock-skills` only, and the Coder and Reviewer have both.
+- [ ] **Bots list their skills.** Each bot answers the `List the skills you can use.` check in step 8 correctly.
 - [ ] **A new worktree was set up.** Create a worktree in Orca for a repo with a lockfile. Its Setup Script output ends with `orca-worktree-setup: done in ...s`, and `node_modules` is there without a long install.
-- [ ] **The Setup Script command worked in Orca as written.** The command in step 7 is the whole Setup Script. If it fails, note the error.
+- [ ] **The Setup Script command worked in Orca as written.** The command in step 8 is the whole Setup Script. If it fails, note the error.

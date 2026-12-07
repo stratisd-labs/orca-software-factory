@@ -50,10 +50,10 @@ Test-Case 'the placeholders in the guide are the ones in the prompts' {
 }
 
 Test-Case 'the guide covers every setup step and the first-user checklist' {
-  foreach ($heading in @('What you need first', 'Install the skill plugins', 'Put the scripts in your bin folder', 'Run the skill mirror once', 'Task Scheduler', 'Fill in the prompts by hand', 'Create the bots and rooms in Orca', '## Updating', '## Uninstalling', 'First-user checklist')) {
+  foreach ($heading in @('What you need first', 'Install the skill plugins', 'Put the scripts in your bin folder', 'Run the skill mirror once', 'Task Scheduler', 'Fill in the prompts by hand', 'Add the skill folders to Orca as projects', 'Create the bots and rooms in Orca', '## Updating', '## Uninstalling', 'First-user checklist')) {
     Assert-True ($guide.Contains($heading)) "missing: $heading"
   }
-  foreach ($item in @('Plugin cache found', 'Mirror produced', 'Scheduled task ran', 'Bots list their skills', 'A new worktree was set up')) {
+  foreach ($item in @('Plugin cache found', 'Mirror produced', 'Scheduled task ran', 'Skill folders added as projects', 'Skill projects linked to each bot', 'Bots list their skills', 'A new worktree was set up')) {
     Assert-True ($guide.Contains($item)) "checklist is missing: $item"
   }
 }
@@ -70,6 +70,38 @@ Test-Case 'troubleshooting has the four Windows entries' {
   foreach ($entry in @('Plugin cache missing', 'The scheduled task doesn', 'Setup Script not found', 'execution policy')) {
     Assert-True ($trouble.Contains($entry)) "missing: $entry"
   }
+}
+
+Test-Case 'the README and the guide add the skill folders as Orca projects before the bots, in the same order' {
+  foreach ($doc in @($readme, $guide)) {
+    $add = $doc.IndexOf('Add the skill folders to Orca as projects')
+    $bots = $doc.IndexOf('Create the bots')
+    Assert-True ($add -ge 0 -and $bots -gt $add) 'the add-as-projects step is missing or comes after the bot step'
+    Assert-Match $doc 'not `(~/|)orca-skills`|not `orca-skills` itself|not `~/orca-skills` itself' 'says not to add the parent folder'
+    Assert-Match $doc 'no Setup Script and no room' 'projects need no Setup Script or room'
+    Assert-Match $doc 'Never edit them' 'never edit'
+    Assert-Match $doc 'Do not link `agent-skills` to the Planner|Not `agent-skills`' 'planner warning'
+    foreach ($skill in @('to-spec', 'to-tickets', 'grill-with-docs', 'grill-me', 'implement-spec')) {
+      Assert-True ($doc.Contains($skill)) "slash-command skill not named: $skill"
+    }
+    Assert-Match $doc 'linked but not startable' 'expected result of the check'
+  }
+  Assert-Match $readme '(?s)1\. \*\*Create the bot\*\*.*2\. \*\*Set the agent and model\*\*.*3\. \*\*Paste the prompt\.\*\*.*4\. \*\*Link its skill projects\*\*' 'four bot sub-steps'
+}
+
+Test-Case 'no doc says the hourly job keeps plugins on their latest versions, and both say how updates arrive' {
+  foreach ($doc in @($readme, $guide)) {
+    Assert-True (-not ($doc -match "keeps? them on the plugins' latest")) 'old update wording is still there'
+    Assert-True (-not ($doc -match 'keep up with plugin updates')) 'old update wording is still there'
+  }
+  Assert-Match $readme 'only copies the version' 'README says what the hourly job does'
+  Assert-Match $guide 'only copies the version' 'guide says what the hourly task does'
+}
+
+Test-Case 'both uninstall sections say to unlink and remove the skill projects first' {
+  $r = $readme.Substring($readme.IndexOf('## Uninstalling'))
+  $g = $guide.Substring($guide.IndexOf('## Uninstalling'))
+  foreach ($doc in @($r, $g)) { Assert-Match $doc 'unlink.*remove (those two projects|them) from Orca' 'unlink and remove first' }
 }
 
 Test-Case 'the CHANGELOG notes Windows support' {
