@@ -184,4 +184,6 @@ Test-Case 'default destination and cache sit under the home folder' {
   Assert-Match $text "'claude-plugins-official'" 'default marketplace'
 }
 
+Test-Case 'deliberate failure' { Assert-True $false 'deliberate failure for the CI evidence run' }
+
 Complete-Tests

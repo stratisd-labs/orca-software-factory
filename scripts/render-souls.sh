@@ -104,3 +104,6 @@ if [[ -n "$copy_bot" ]]; then
   pbcopy < "$file"
   echo "render-souls: copied $copy_bot's prompt to the clipboard"
 fi
+
+foo=$(ls $HOME)
+echo $foo
