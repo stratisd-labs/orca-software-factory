@@ -1,0 +1,61 @@
+# Tests the factory's scripts on the platforms they are written for.
+#   windows  the PowerShell tests under Windows PowerShell 5.1 and PowerShell 7
+#   macos    shellcheck, a zsh syntax check, install.sh --help and a prompt render
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: windows (${{ matrix.shell == 'powershell' && 'PowerShell 5.1' || 'PowerShell 7' }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show the PowerShell version
+        shell: ${{ matrix.shell }}
+        run: $PSVersionTable.PSVersion.ToString()
+      - name: PowerShell tests
+        shell: ${{ matrix.shell }}
+        run: ./tests/run.ps1
+
+  macos:
+    name: macos (shellcheck and smoke tests)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck
+        run: brew install shellcheck
+      - name: shellcheck every bash script
+        run: |
+          set -euo pipefail
+          scripts=$(grep -l '^#!.*bash' scripts/*.sh)
+          echo "checking: $scripts"
+          # shellcheck disable=SC2086
+          shellcheck $scripts
+      - name: Syntax-check the zsh script (shellcheck can't read zsh)
+        run: zsh -n scripts/orca-skill-sync.sh
+      - name: install.sh --help
+        run: ./scripts/install.sh --help
+      - name: Render the prompts from the example config
+        run: |
+          set -euo pipefail
+          cp config.example.env config.env
+          sed -i '' -e 's/^GITHUB_DEFAULT_ACCOUNT=.*/GITHUB_DEFAULT_ACCOUNT=ci-coder/' \
+                    -e 's/^GITHUB_REVIEWER_ACCOUNT=.*/GITHUB_REVIEWER_ACCOUNT=ci-reviewer/' config.env
+          ./scripts/render-souls.sh
+          ls out/*/SOUL.md
+          if grep -rn '{{' out; then echo "placeholders left unfilled" >&2; exit 1; fi

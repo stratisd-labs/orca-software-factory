@@ -13,8 +13,10 @@ Everything below uses the Windows PowerShell that comes with Windows (5.1). Powe
 | [Orca](https://orca.dev) with Bots enabled | Open it | orca.dev |
 | [Claude Code](https://code.claude.com), signed in | `claude --version` | code.claude.com |
 | [GitHub CLI](https://cli.github.com), signed in to every account the bots act as | `gh auth status` | cli.github.com |
-| Git | `git --version` | git-scm.com |
+| [Git for Windows](https://git-scm.com/download/win), with **Git Bash** (it is part of the installer) | `git --version` and `bash --version` | git-scm.com |
 | Windows PowerShell 5.1 | `$PSVersionTable.PSVersion` | Already part of Windows |
+
+The agents need Git Bash because Claude Code on Windows runs its commands through bash, and the projects' `scripts/check.sh` is a bash script that the Coder and Reviewer run before every hand-off. Without it they can't run the checks.
 
 ## 1. Get the factory and fill in `config.env`
 

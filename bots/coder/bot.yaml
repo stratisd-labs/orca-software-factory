@@ -4,7 +4,7 @@
 name: Coder                   # exact: the other prompts @mention this name
 agent: Claude Code
 model: Sonnet 5.5             # claude-sonnet-5-5; rerun a task on Opus 5.5 if it fails twice on something hard
-computer: Local Mac
+computer: your own computer, Mac or Windows
 
 # Prompt: render with ./scripts/render-souls.sh, then paste out/coder/SOUL.md
 # (or ./scripts/render-souls.sh --copy coder).

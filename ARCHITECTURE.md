@@ -17,9 +17,9 @@ This is a supervised pipeline, not yet an autonomous factory: you start every ta
 | Workers | Claude Code sessions a bot starts in their own git worktree to change code | Orca workers |
 | Ticket tracker | Specs and tickets, the hand-off record, labels | GitHub Issues |
 | Git host | Branches, PRs, reviews | GitHub |
-| Final check | Build, lint, typecheck, tests on every PR | GitHub Actions (`ci.yml` in each project) |
+| Final check | Build, lint, typecheck, tests on every PR | GitHub Actions (`ci.yml` in each project; the factory's own `ci.yml` tests its scripts on Windows and macOS) |
 | Skills | How each bot does its job | Two Claude Code plugins, plus each repo's own `.claude/skills/` |
-| Machine scripts | Keep skills and worktrees ready | `orca-skill-sync.sh`, `orca-worktree-setup.sh` (launchd, Orca Setup Script) |
+| Machine scripts | Keep skills and worktrees ready | macOS: `orca-skill-sync.sh` (launchd), `orca-worktree-setup.sh`. Windows: `orca-skill-sync.ps1` (Task Scheduler), `orca-worktree-setup.ps1`. Orca runs the worktree script as the Setup Script |
 
 ## The bots
 
