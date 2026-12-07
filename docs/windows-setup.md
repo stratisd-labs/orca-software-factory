@@ -31,17 +31,26 @@ Fill in the GitHub accounts, as the comments in the file say. Only the `GITHUB_*
 
 ## 2. Install the skill plugins
 
-The factory mirrors skills from two Claude Code plugins, so they have to be installed first. Bootstrap one project made from [factory-repo-template](https://github.com/stratisd-labs/factory-repo-template):
+The factory mirrors skills from two Claude Code plugins, so they have to be installed first. No project is needed for this. Install them yourself, at user scope:
 
 ```powershell
-cd C:\path\to\your\project      # a clone of a repo made from the template
-claude                          # accept the trust prompt, then exit
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1
+claude plugin install mattpocock-skills@claude-plugins-official --scope user
+claude plugin marketplace add addyosmani/agent-skills
+claude plugin install agent-skills@addy-agent-skills --scope user
 ```
 
-It installs `mattpocock-skills@claude-plugins-official` and `agent-skills@addy-agent-skills` at project scope, skips any already installed, and lists the plugins when it is done. Re-running is safe.
+The first plugin's marketplace is built in. The second needs its marketplace added first, which is the middle command. If a command says a marketplace or plugin is already added or installed, that is fine: go on to the next one.
 
-`-ExecutionPolicy Bypass` only applies to that one command. It lets a script run that Windows would otherwise block. See [Troubleshooting](troubleshooting.md#windows).
+At user scope the plugins stay enabled in all your own Claude Code sessions too, not just the bots'. The macOS `install.sh` does the same.
+
+**Check it worked:**
+
+```powershell
+claude plugin list
+Get-ChildItem $HOME\.claude\plugins\cache
+```
+
+`claude plugin list` shows both plugins, and the cache folder has a folder per marketplace (`claude-plugins-official` and `addy-agent-skills`) with the plugin in it.
 
 ## 3. Put the scripts in your bin folder
 
@@ -179,9 +188,9 @@ The mirrored skills in `%USERPROFILE%\orca-skills` stay until you delete them. U
 
 You are the first person to follow this on real Windows. Tick each one, and open an issue on the factory repo for any that fail.
 
-- [ ] **Plugin cache found.** After step 2, `Get-ChildItem $HOME\.claude\plugins\cache` lists `claude-plugins-official` and `addy-agent-skills`, each with the plugin folder in it.
+- [ ] **Plugin cache found.** After step 2, `claude plugin list` shows both plugins and `Get-ChildItem $HOME\.claude\plugins\cache` lists `claude-plugins-official` and `addy-agent-skills`, each with the plugin folder in it.
 - [ ] **Mirror produced.** After step 4, `Get-ChildItem $HOME\orca-skills\mattpocock-skills\.claude\skills` lists skill folders, and `Get-Content $HOME\orca-skills\mattpocock-skills\.plugin-version` prints a version. Same for `agent-skills`.
-- [ ] **Scripts run on Windows PowerShell 5.1, not just 7.** Steps 2 and 4 ran with `powershell.exe`, which is 5.1, without errors.
+- [ ] **Scripts run on Windows PowerShell 5.1, not just 7.** Step 4 ran with `powershell.exe`, which is 5.1, without errors.
 - [ ] **Scheduled task ran.** After step 5, `LastTaskResult` is `0` for both tasks, and still `0` after the next full hour.
 - [ ] **Bots list their skills.** Each bot answers the `List the skills you can use.` check in step 7 correctly.
 - [ ] **A new worktree was set up.** Create a worktree in Orca for a repo with a lockfile. Its Setup Script output ends with `orca-worktree-setup: done in ...s`, and `node_modules` is there without a long install.

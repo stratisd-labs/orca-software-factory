@@ -14,6 +14,9 @@ After changing a prompt: run `./scripts/render-souls.sh`, paste the bot's new `S
 
 ### Changed
 
+- `install.sh` installs the skill plugins itself, at user scope, and leaves them enabled, instead of needing a project bootstrapped from factory-repo-template first. It requires Claude Code and stops before changing anything without it. New `SKILL_MARKETPLACES` setting in `config.env` (pre-filled for the addyosmani marketplace). `--uninstall` is unchanged.
+- The Windows guide's plugin step is the `claude plugin marketplace add` and `claude plugin install ... --scope user` commands, with how to check them. README and troubleshooting no longer require a bootstrapped project.
+- CI runs `tests/install.test.sh` (stubbed `claude`, temporary home) in the macOS job and shellchecks the test scripts.
 - Windows guide and troubleshooting: Git for Windows with Git Bash is a prerequisite, because the agents run `scripts/check.sh` through it.
 - The bots' `bot.yaml` files say the bot runs on your own computer, Mac or Windows, instead of "Local Mac". `ARCHITECTURE.md` lists the Windows scripts next to the macOS ones.
 

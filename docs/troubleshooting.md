@@ -7,8 +7,11 @@ Grouped by where the problem shows up. Start with the symptom, then check the li
 **`install: no config.env`**
 Run `cp config.example.env config.env` and fill it in.
 
-**`install: these plugins aren't installed on this machine yet`**
-The sync copies from Claude Code's plugin cache, which only fills when a plugin is installed. Bootstrap one project from factory-repo-template on this machine: open `claude` in it, accept the trust prompt, run `./scripts/bootstrap.sh`. Then run `./scripts/install.sh` again.
+**`install: Claude Code not found`**
+`install.sh` installs the skill plugins with `claude`, so it needs Claude Code. Install it from https://code.claude.com, sign in, and run `./scripts/install.sh` again. Nothing was changed.
+
+**`install: could not install plugin <name>: 'claude plugin install ...' failed`**
+`install.sh` installs any missing plugin itself, at user scope, and the plugins stay enabled in your own Claude Code sessions. Run the command it printed by hand and read its error. If the marketplace isn't known, add it to `SKILL_MARKETPLACES` in `config.env` as `name=owner/repo` (the addyosmani one is there already) and run `./scripts/install.sh` again. Plugins that did install are skipped on the next run.
 
 **`install: macOS only`**
 The sync jobs use launchd. On Windows, follow [windows-setup.md](windows-setup.md). On Linux, run `~/bin/orca-skill-sync.sh` yourself (from cron, for example) with `PLUGIN`, `MARKETPLACE` and `DEST` set.
@@ -21,7 +24,7 @@ macOS ships bash 3.2. The scripts are written for it, but if you hit something t
 The Windows path is [not yet tested on Windows](windows-setup.md). Start with the symptom.
 
 **Plugin cache missing: `orca-skill-sync: no installed versions under ...`**
-The mirror copies from Claude Code's plugin cache, which only fills when a plugin is installed. Bootstrap one project made from factory-repo-template: open `claude` in it, accept the trust prompt, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1`. Then check `Get-ChildItem $HOME\.claude\plugins\cache`: it should list a folder for the plugin's marketplace, with the plugin in it. If the folder is somewhere else on your machine, pass `-CacheRoot <that folder>` to the mirror and add it to the scheduled task's arguments.
+The mirror copies from Claude Code's plugin cache, which only fills when a plugin is installed. Install the two plugins as in step 2 of the guide (`claude plugin marketplace add addyosmani/agent-skills`, then `claude plugin install mattpocock-skills@claude-plugins-official --scope user` and `claude plugin install agent-skills@addy-agent-skills --scope user`). Then check `Get-ChildItem $HOME\.claude\plugins\cache`: it should list a folder for the plugin's marketplace, with the plugin in it. If the folder is somewhere else on your machine, pass `-CacheRoot <that folder>` to the mirror and add it to the scheduled task's arguments.
 
 **The scheduled task doesn't run**
 Check what Task Scheduler recorded:
