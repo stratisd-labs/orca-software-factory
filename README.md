@@ -236,8 +236,9 @@ The hourly sync still carries any plugin update you make yourself through Claude
 In this order, so Orca never points at a folder that is gone:
 
 1. In Orca, unlink `mattpocock-skills` and `agent-skills` from each bot, then remove those two projects from Orca.
-2. Stop the hourly jobs and remove the scripts: `./scripts/install.sh --uninstall`.
-3. Delete `~/orca-skills` if you no longer want the mirrored skills.
+2. Stop the hourly jobs: `./scripts/install.sh --uninstall`. This stops the jobs only; the scripts stay in `~/bin`.
+3. If you want them gone, delete `~/bin/orca-skill-sync.sh` and `~/bin/orca-worktree-setup.sh`, and clear each repo's Setup Script in Orca.
+4. Delete `~/orca-skills` if you no longer want the mirrored skills.
 
 The plugins themselves stay installed in Claude Code until you run `claude plugin uninstall <plugin> --scope user`.
 
