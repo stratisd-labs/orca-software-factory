@@ -69,7 +69,7 @@ This:
 
 **If you delete the clone later:** the hourly sync jobs and worktree setup keep working, because they run from `~/bin` and write to `~/orca-skills`, and the pasted prompts live in Orca. Updating and uninstalling need the clone and your `config.env` (`git pull`, `install.sh`, `render-souls.sh`, `install.sh --uninstall`). `config.env` is git-ignored, so deleting the folder deletes it too: keep a copy somewhere first.
 
-Orca bots don't load Claude Code plugins, and they ignore symlinks that point outside a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). The mirror gives them real skill folders they can read, and the hourly job keeps them on the plugins' latest versions.
+Orca bots don't load Claude Code plugins, and they ignore symlinks that point outside a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). The mirror gives them real skill folders they can read. The hourly job only copies the version of each plugin that is already installed on your Mac; it never downloads a new one. New versions arrive when you re-run `./scripts/install.sh` (see [Updating](#updating)).
 
 ### 3. Render the prompts
 
@@ -79,21 +79,49 @@ Orca bots don't load Claude Code plugins, and they ignore symlinks that point ou
 
 This fills the placeholders in `bots/*/SOUL.md` from `config.env` and writes the results to `out/<bot>/SOUL.md`.
 
-### 4. Create the bots in Orca
+### 4. Add the skill folders to Orca as projects
 
-Create one bot per folder in `bots/`. Use these names exactly: the prompts hand work to each other by `@name`.
+Orca can only link a **project** to a bot as a skill source, so each mirrored skill folder has to be added to Orca as its own project first. Do this before you create the bots.
 
-| Bot | Agent | Model | Skill sources to link |
+1. In Orca, add `~/orca-skills/mattpocock-skills` as a project, the same way you add any local folder.
+2. Add `~/orca-skills/agent-skills` as a second, separate project.
+
+Or from a terminal: `orca repo add --path ~/orca-skills/mattpocock-skills`, then the same for `agent-skills`.
+
+- **Add the two plugin folders, not `~/orca-skills` itself.** The parent folder has no `.claude/skills` of its own, so linking it gives a bot nothing.
+- **They need no Setup Script and no room.** They are not code projects.
+- **Never edit them.** The hourly sync overwrites their contents.
+
+**Check it worked:** both projects appear in Orca's project list, and each folder holds skills: `ls ~/orca-skills/mattpocock-skills/.claude/skills` lists skill folders, and so does the same for `agent-skills`. If a folder is missing or empty, the install in step 2 didn't mirror it: run `~/bin/orca-skill-sync.sh` for that plugin or re-run `./scripts/install.sh`.
+
+### 5. Create the bots in Orca
+
+Create one bot per folder in `bots/`. Do these four steps for each bot, in order.
+
+1. **Create the bot** with its exact name: `Planner`, `Coder` or `Reviewer`. The prompts hand work to each other by `@name`.
+2. **Set the agent and model** from the table below.
+3. **Paste the prompt.** Paste `out/<bot>/SOUL.md` as the bot's description, then check that the bot's own `SOUL.md` in Orca holds the full prompt. `bots/<bot>/bot.yaml` records the same settings for reference.
+4. **Link its skill projects** from the table below: the projects you added in step 4.
+
+| Bot | Agent | Model | Skill projects to link |
 | --- | --- | --- | --- |
-| `Planner` | Claude Code | Opus 5.5 | `~/orca-skills/mattpocock-skills` |
-| `Coder` | Claude Code | Sonnet 5.5 | `~/orca-skills/mattpocock-skills`, `~/orca-skills/agent-skills` |
-| `Reviewer` | Claude Code | Opus 5.5 | `~/orca-skills/mattpocock-skills`, `~/orca-skills/agent-skills` |
+| `Planner` | Claude Code | Opus 5.5 | `mattpocock-skills` |
+| `Coder` | Claude Code | Sonnet 5.5 | `mattpocock-skills`, `agent-skills` |
+| `Reviewer` | Claude Code | Opus 5.5 | `mattpocock-skills`, `agent-skills` |
 
-For each bot, paste `out/<bot>/SOUL.md` as its description, then check that its `SOUL.md` in Orca holds the full prompt. `bots/<bot>/bot.yaml` records the same settings for reference.
+> **Do not link `agent-skills` to the Planner.** Its prompt forbids those skills, and a Planner that sees them is set up wrongly.
 
-Then check what each bot can see. In its chat, ask: `List the skills you can use.` The Planner should list `to-spec` and `grill-with-docs`. The Coder and Reviewer should also list `frontend-ui-engineering` and `security-and-hardening`.
+**Check what each bot can see.** In each bot's chat, ask: `List the skills you can use.` and compare:
 
-### 5. Add each project
+| Bot | Should report as usable |
+| --- | --- |
+| `Planner` | `grilling`, `domain-modeling`, `codebase-design`, `prototype` |
+| `Coder` | `tdd`, `diagnosing-bugs`, `codebase-design`, `pr`, `frontend-ui-engineering`, `source-driven-development` |
+| `Reviewer` | `code-review`, `security-and-hardening`, `accessibility-engineering` |
+
+Some skills show as linked but can't be started by the bot itself: they only start when you type their slash command in the bot's chat. For the Planner these are `to-spec`, `to-tickets`, `grill-with-docs` and `grill-me`; for the Coder, `implement` and `implement-spec`. A bot that lists them as "linked but not startable" is set up correctly.
+
+### 6. Add each project
 
 A room is per **project**, not per repo. The same three bots serve every room.
 
@@ -202,6 +230,17 @@ Paste any changed `out/<bot>/SOUL.md` into that bot. `CHANGELOG.md` says which p
 - It stops the hourly sync job of any plugin you removed from `SKILL_PLUGINS`. The plugin and its mirrored skill folder stay in place.
 
 The hourly sync still carries any plugin update you make yourself through Claude Code to the bots. When a bot suddenly behaves differently, check the plugins' recent changes before your prompts.
+
+## Uninstalling
+
+In this order, so Orca never points at a folder that is gone:
+
+1. In Orca, unlink `mattpocock-skills` and `agent-skills` from each bot, then remove those two projects from Orca.
+2. Stop the hourly jobs: `./scripts/install.sh --uninstall`. This stops the jobs only; the scripts stay in `~/bin`.
+3. If you want them gone, delete `~/bin/orca-skill-sync.sh` and `~/bin/orca-worktree-setup.sh`, and clear each repo's Setup Script in Orca.
+4. Delete `~/orca-skills` if you no longer want the mirrored skills.
+
+The plugins themselves stay installed in Claude Code until you run `claude plugin uninstall <plugin> --scope user`.
 
 ## Troubleshooting
 
