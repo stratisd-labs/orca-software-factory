@@ -28,6 +28,20 @@ function Assert-Match([string]$Actual, [string]$Pattern, [string]$Message) {
   if ($Actual -notmatch $Pattern) { throw "$Message`n        pattern: $Pattern`n        actual:  $Actual" }
 }
 
+# True on Windows. ($IsWindows doesn't exist in Windows PowerShell 5.1.)
+function Test-OnWindows {
+  return [System.IO.Path]::DirectorySeparatorChar -eq '\'
+}
+
+# A PATH that holds git and nothing else, so a command the script looks for is missing.
+function New-GitOnlyPath([string]$Dir) {
+  $git = (Get-Command git).Source
+  if (Test-OnWindows) { return (Split-Path -Parent $git) }
+  New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+  & ln -s $git (Join-Path $Dir 'git')
+  return $Dir
+}
+
 function New-TestDir {
   $path = Join-Path ([System.IO.Path]::GetTempPath()) ('orca-test-' + [System.Guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $path | Out-Null
