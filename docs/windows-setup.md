@@ -31,9 +31,12 @@ Fill in the GitHub accounts, as the comments in the file say. Only the `GITHUB_*
 
 ## 2. Install the skill plugins
 
-The factory mirrors skills from two Claude Code plugins, so they have to be installed first. No project is needed for this. Install them yourself, at user scope:
+The factory mirrors skills from two Claude Code plugins, so they have to be installed first. No project is needed for this. Install them yourself, at user scope.
+
+Run these in a normal PowerShell window, **not in a terminal opened inside Orca**. An Orca terminal sets `CLAUDE_CONFIG_DIR` to one of Orca's own Claude profiles, so the plugins would be installed there instead of in your `.claude` folder, which is where the mirror looks. If you have to use that terminal, clear the variable first (it only affects that window):
 
 ```powershell
+Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue
 claude plugin install mattpocock-skills@claude-plugins-official --scope user
 claude plugin marketplace add addyosmani/agent-skills
 claude plugin install agent-skills@addy-agent-skills --scope user
@@ -50,7 +53,7 @@ claude plugin list
 Get-ChildItem $HOME\.claude\plugins\cache
 ```
 
-`claude plugin list` shows both plugins, and the cache folder has a folder per marketplace (`claude-plugins-official` and `addy-agent-skills`) with the plugin in it.
+`claude plugin list` shows both plugins, and the cache folder has a folder per marketplace (`claude-plugins-official` and `addy-agent-skills`) with the plugin in it. If a command fails with a timeout on port 22, see [Troubleshooting](troubleshooting.md#windows): the download went over SSH.
 
 ## 3. Put the scripts in your bin folder
 

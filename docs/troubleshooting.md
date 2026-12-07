@@ -10,6 +10,12 @@ Run `cp config.example.env config.env` and fill it in.
 **`install: Claude Code not found`**
 `install.sh` installs the skill plugins with `claude`, so it needs Claude Code. Install it from https://code.claude.com, sign in, and run `./scripts/install.sh` again. Nothing was changed.
 
+**`install: CLAUDE_CONFIG_DIR is set (...); ignoring it`**
+Not an error. A terminal opened inside Orca sets `CLAUDE_CONFIG_DIR` to one of Orca's own Claude profiles. `install.sh` ignores it for its `claude plugin` commands, so the plugins go to `~/.claude`, which is the folder it checks and the sync jobs mirror from.
+
+**Plugin install fails with `ssh: connect to host github.com port 22: Operation timed out`**
+Claude Code downloaded the plugin over SSH, and your network blocks port 22. `install.sh` already makes these downloads use HTTPS for its own commands, without touching your Git config, so this shows up when you run `claude plugin install` by hand, or with a Git older than 2.31. Fix it for your own commands with `git config --global url."https://github.com/".insteadOf "git@github.com:"`, then run `./scripts/install.sh` again. Check whether port 22 is the problem with `ssh -T git@github.com`: if that hangs too, it is the network.
+
 **`install: could not install plugin <name>: 'claude plugin install ...' failed`**
 `install.sh` installs any missing plugin itself, at user scope, and the plugins stay enabled in your own Claude Code sessions. Run the command it printed by hand and read its error. If the marketplace isn't known, add it to `SKILL_MARKETPLACES` in `config.env` as `name=owner/repo` (the addyosmani one is there already) and run `./scripts/install.sh` again. Plugins that did install are skipped on the next run.
 
@@ -25,6 +31,10 @@ The Windows path is [not yet tested on Windows](windows-setup.md). Start with th
 
 **Plugin cache missing: `orca-skill-sync: no installed versions under ...`**
 The mirror copies from Claude Code's plugin cache, which only fills when a plugin is installed. Install the two plugins as in step 2 of the guide (`claude plugin marketplace add addyosmani/agent-skills`, then `claude plugin install mattpocock-skills@claude-plugins-official --scope user` and `claude plugin install agent-skills@addy-agent-skills --scope user`). Then check `Get-ChildItem $HOME\.claude\plugins\cache`: it should list a folder for the plugin's marketplace, with the plugin in it. If the folder is somewhere else on your machine, pass `-CacheRoot <that folder>` to the mirror and add it to the scheduled task's arguments.
+
+**Plugin install fails with `Operation timed out` on port 22, or the plugins end up in the wrong folder**
+- *Timeout on port 22:* Claude Code downloaded the plugin over SSH and your network blocks that port. Make Git use HTTPS for GitHub, then run the install command again: `git config --global url."https://github.com/".insteadOf "git@github.com:"`. To check, run `ssh -T git@github.com`: if that hangs too, it is the network.
+- *Wrong folder:* in a terminal opened inside Orca, `CLAUDE_CONFIG_DIR` points at one of Orca's Claude profiles, so the plugins are installed there and `Get-ChildItem $HOME\.claude\plugins\cache` stays empty. Run `Remove-Item Env:CLAUDE_CONFIG_DIR` in that window, or use a normal PowerShell window, and install again.
 
 **The scheduled task doesn't run**
 Check what Task Scheduler recorded:

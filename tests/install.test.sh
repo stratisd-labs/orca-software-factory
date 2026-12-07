@@ -40,9 +40,11 @@ new_sandbox() {
   cp -R "$repo/scripts" "$T/repo/scripts"
   cp "$repo/config.example.env" "$T/repo/config.env"
   : > "$T/calls"
+  : > "$T/env"
   cat > "$T/stub/claude" <<'STUB'
 #!/bin/sh
 echo "claude $*" >> "$STUB_LOG"
+echo "env CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR-unset} GIT_CONFIG_COUNT=${GIT_CONFIG_COUNT-unset} $GIT_CONFIG_KEY_0=$GIT_CONFIG_VALUE_0 $GIT_CONFIG_KEY_1=$GIT_CONFIG_VALUE_1" >> "$STUB_ENV_LOG"
 if [ "$1 $2" = "plugin marketplace" ]; then
   [ -n "$STUB_FAIL_MARKETPLACE" ] && exit 1
   exit 0
@@ -61,7 +63,9 @@ STUB
 
 # run_install: runs the sandboxed install.sh; sets OUT and RC.
 run_install() {
-  OUT="$(HOME="$T/home" PATH="$T/stub:$PATH" STUB_LOG="$T/calls" \
+  # The ambient CLAUDE_CONFIG_DIR (an Orca terminal sets one) must not leak in; a test sets CCD to simulate it.
+  OUT="$(env -u CLAUDE_CONFIG_DIR ${CCD:+CLAUDE_CONFIG_DIR="$CCD"} \
+    HOME="$T/home" PATH="$T/stub:$PATH" STUB_LOG="$T/calls" STUB_ENV_LOG="$T/env" \
     STUB_FAIL_INSTALL="${STUB_FAIL_INSTALL:-}" STUB_FAIL_MARKETPLACE="${STUB_FAIL_MARKETPLACE:-}" \
     "$T/repo/scripts/install.sh" 2>&1)"
   RC=$?
@@ -69,6 +73,7 @@ run_install() {
 
 cache() { mkdir -p "$T/home/.claude/plugins/cache/$1/$2/1.0.0"; }
 calls() { cat "$T/calls"; }
+env_calls() { cat "$T/env"; }
 
 echo "install.sh"
 
@@ -129,6 +134,34 @@ new_sandbox
 cache claude-plugins-official mattpocock-skills
 STUB_FAIL_INSTALL="agent-skills@addy-agent-skills" run_install
 expect "gives no marketplace hint when the marketplace is listed" "out: $OUT" not_out_has "add it to SKILL_MARKETPLACES"
+rm -rf "$T"
+
+# 4d. CLAUDE_CONFIG_DIR is removed for the claude commands, and one line says so.
+new_sandbox
+cache claude-plugins-official mattpocock-skills
+CCD="/some/orca/profile" run_install
+expect "exits 0 with CLAUDE_CONFIG_DIR set" "exit $RC: $OUT" rc_is_zero
+expect "prints a line saying CLAUDE_CONFIG_DIR was ignored and plugins go to ~/.claude" "out: $OUT" \
+  out_has "CLAUDE_CONFIG_DIR is set (/some/orca/profile); ignoring it: plugins are installed in ~/.claude"
+expect "prints that line once" "out: $OUT" test "$(grep -c 'CLAUDE_CONFIG_DIR is set' <<< "$OUT")" = 1
+expect "the claude commands do not see CLAUDE_CONFIG_DIR" "env: $(env_calls)" test -n "$(env_calls)" -a "$(grep -c 'CLAUDE_CONFIG_DIR=unset' "$T/env")" = "$(wc -l < "$T/env" | tr -d ' ')"
+rm -rf "$T"
+
+# 4e. Without CLAUDE_CONFIG_DIR nothing extra is printed.
+new_sandbox
+cache claude-plugins-official mattpocock-skills
+run_install
+expect "prints nothing about CLAUDE_CONFIG_DIR when it is not set" "out: $OUT" not_out_has "CLAUDE_CONFIG_DIR"
+rm -rf "$T"
+
+# 4f. Every claude plugin call gets the GitHub SSH-to-HTTPS rewrite, and global Git config stays untouched.
+new_sandbox
+run_install
+expect "there were claude calls to check" "calls: $(calls)" test "$(wc -l < "$T/env" | tr -d ' ')" -ge 3
+expect "every claude call sees the https rewrite for git@github.com:" "env: $(env_calls)" \
+  test "$(grep -c 'GIT_CONFIG_COUNT=2 url.https://github.com/.insteadOf=git@github.com: url.https://github.com/.insteadOf=ssh://git@github.com/' "$T/env")" = "$(wc -l < "$T/env" | tr -d ' ')"
+expect "no global Git config was written" "home: $(ls -A "$T/home")" absent "$T/home/.gitconfig"
+expect "no XDG Git config was written" "home: $(ls -A "$T/home")" absent "$T/home/.config/git"
 rm -rf "$T"
 
 # 5. A failed marketplace add is not fatal if the install then works.
