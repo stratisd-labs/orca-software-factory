@@ -17,20 +17,24 @@ concurrency:
 
 jobs:
   windows:
-    name: windows (${{ matrix.shell == 'powershell' && 'PowerShell 5.1' || 'PowerShell 7' }})
+    name: windows (${{ matrix.label }})
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        shell: [powershell, pwsh]
+        include:
+          - label: PowerShell 5.1
+            exe: powershell.exe
+          - label: PowerShell 7
+            exe: pwsh.exe
     steps:
       - uses: actions/checkout@v4
       - name: Show the PowerShell version
-        shell: ${{ matrix.shell }}
-        run: $PSVersionTable.PSVersion.ToString()
+        shell: cmd
+        run: ${{ matrix.exe }} -NoProfile -Command "$PSVersionTable.PSVersion.ToString()"
       - name: PowerShell tests
-        shell: ${{ matrix.shell }}
-        run: ./tests/run.ps1
+        shell: cmd
+        run: ${{ matrix.exe }} -NoProfile -File tests\run.ps1
 
   macos:
     name: macos (shellcheck and smoke tests)
