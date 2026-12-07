@@ -20,6 +20,7 @@ expect() {
 
 # Helpers for expect.
 out_has() { grep -q -- "$1" <<< "$OUT"; }
+not_out_has() { ! out_has "$1"; }
 call_has() { grep -qxF -- "$1" "$T/calls"; }
 call_lacks() { ! grep -qF -- "$1" "$T/calls"; }
 is_empty_file() { [[ ! -s "$1" ]]; }
@@ -110,6 +111,24 @@ expect "exits non-zero when an install fails" "exit $RC: $OUT" rc_not_zero
 expect "names the plugin and the failed command" "out: $OUT" \
   out_has "could not install plugin agent-skills: 'claude plugin install agent-skills@addy-agent-skills --scope user' failed"
 expect "starts no sync job after a failed install" "out: $OUT" absent "$T/home/Library/LaunchAgents"
+rm -rf "$T"
+
+# 4b. A failing plugin from a marketplace that isn't in SKILL_MARKETPLACES gets a hint to add it.
+new_sandbox
+cache claude-plugins-official mattpocock-skills
+cache addy-agent-skills agent-skills
+sed -i.bak 's/^SKILL_PLUGINS="/SKILL_PLUGINS="newplug@unlisted-market /' "$T/repo/config.env"
+STUB_FAIL_INSTALL="newplug@unlisted-market" run_install
+expect "exits non-zero for a failing plugin from an unlisted marketplace" "exit $RC: $OUT" rc_not_zero
+expect "tells the user to add the marketplace to SKILL_MARKETPLACES" "out: $OUT" \
+  out_has "add it to SKILL_MARKETPLACES in config.env as unlisted-market=owner/repo"
+rm -rf "$T"
+
+# 4c. A failing plugin from a listed marketplace gets no such hint.
+new_sandbox
+cache claude-plugins-official mattpocock-skills
+STUB_FAIL_INSTALL="agent-skills@addy-agent-skills" run_install
+expect "gives no marketplace hint when the marketplace is listed" "out: $OUT" not_out_has "add it to SKILL_MARKETPLACES"
 rm -rf "$T"
 
 # 5. A failed marketplace add is not fatal if the install then works.

@@ -117,8 +117,13 @@ for entry in "${plugins[@]}"; do
     claude plugin marketplace add "$source_repo" || say "note: 'claude plugin marketplace add $source_repo' failed; trying the install anyway"
   fi
   say "installing plugin $entry"
-  claude plugin install "$entry" --scope user \
-    || die "could not install plugin $plugin: 'claude plugin install $entry --scope user' failed"
+  if ! claude plugin install "$entry" --scope user; then
+    hint=""
+    if [[ -z "$source_repo" ]]; then
+      hint=" If '$marketplace' isn't a marketplace Claude Code already knows, add it to SKILL_MARKETPLACES in config.env as $marketplace=owner/repo, then run this again."
+    fi
+    die "could not install plugin $plugin: 'claude plugin install $entry --scope user' failed.$hint"
+  fi
   compgen -G "$cache/*/" >/dev/null \
     || die "installed plugin $plugin, but nothing appeared in $cache"
 done
