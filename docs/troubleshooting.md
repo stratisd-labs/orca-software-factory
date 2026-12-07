@@ -16,6 +16,12 @@ Not an error. A terminal opened inside Orca sets `CLAUDE_CONFIG_DIR` to one of O
 **Plugin install fails with `ssh: connect to host github.com port 22: Operation timed out`**
 Claude Code downloaded the plugin over SSH, and your network blocks port 22. `install.sh` already makes these downloads use HTTPS for its own commands, without touching your Git config, so this shows up when you run `claude plugin install` by hand, or with a Git older than 2.31. Fix it for your own commands with `git config --global url."https://github.com/".insteadOf "git@github.com:"`, then run `./scripts/install.sh` again. Check whether port 22 is the problem with `ssh -T git@github.com`: if that hangs too, it is the network.
 
+**`install: warning: update failed for <plugin> (kept <version>)`**
+Not fatal: `install.sh` kept the version you have and went on. Likely causes: you are offline, GitHub is unreachable, or the update needs a confirmation from a person (a marketplace changed the command that installs the plugin). Run the command it printed, `claude plugin update <plugin>@<marketplace> --scope user`, in a normal terminal and answer its prompt, then run `./scripts/install.sh` again. `install.sh` never answers such a prompt for you.
+
+**`install: stopped the sync job of <plugin>, which is no longer in SKILL_PLUGINS`**
+Expected after you remove a plugin from `SKILL_PLUGINS`. Only that plugin's hourly job is stopped. Its mirrored skills in `~/orca-skills/<plugin>` and the plugin itself stay. To remove them if you want them gone, `install.sh` prints the two commands with the real names filled in: `rm -rf "$ORCA_SKILLS_DIR/<plugin>"` (by default `~/orca-skills/<plugin>`) and `claude plugin uninstall <plugin> --scope user` (add `@<marketplace>` if the name is ambiguous). Unlink the folder from the bots in Orca first.
+
 **`install: could not install plugin <name>: 'claude plugin install ...' failed`**
 `install.sh` installs any missing plugin itself, at user scope, and the plugins stay enabled in your own Claude Code sessions. Run the command it printed by hand and read its error. If the marketplace isn't known, add it to `SKILL_MARKETPLACES` in `config.env` as `name=owner/repo` (the addyosmani one is there already) and run `./scripts/install.sh` again. Plugins that did install are skipped on the next run.
 

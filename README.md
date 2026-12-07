@@ -194,7 +194,14 @@ git pull
 
 Paste any changed `out/<bot>/SOUL.md` into that bot. `CHANGELOG.md` says which prompts changed.
 
-The skill plugins update themselves: the mattpocock plugin through Anthropic's official marketplace, the addyosmani plugin when you update it in Claude Code's `/plugin` menu (or turn on auto-update for its marketplace there), and the hourly sync carries both to the bots. When a bot suddenly behaves differently, check the plugins' recent changes before your prompts.
+**Running `install.sh` again is the update.** Each run brings the setup in line with `config.env`:
+
+- It refreshes the plugins' marketplaces, installs plugins that are missing and updates installed ones to their latest version. For each plugin it says whether it was installed, updated from one version to another, or already up to date.
+- It mirrors the newest version into the bots' skill folders in the same run, so you don't wait for the hourly sync.
+- If an update fails (you are offline, for example), it prints a warning, keeps the version you have and carries on. It never answers a confirmation prompt for you: an update that needs one counts as failed, and the warning shows the command to run by hand.
+- It stops the hourly sync job of any plugin you removed from `SKILL_PLUGINS`. The plugin and its mirrored skill folder stay in place.
+
+The hourly sync still carries any plugin update you make yourself through Claude Code to the bots. When a bot suddenly behaves differently, check the plugins' recent changes before your prompts.
 
 ## Troubleshooting
 
