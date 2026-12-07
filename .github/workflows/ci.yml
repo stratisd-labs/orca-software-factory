@@ -46,10 +46,12 @@ jobs:
       - name: shellcheck every bash script
         run: |
           set -euo pipefail
-          scripts=$(grep -l '^#!.*bash' scripts/*.sh)
+          scripts=$(grep -l '^#!.*bash' scripts/*.sh tests/*.sh)
           echo "checking: $scripts"
           # shellcheck disable=SC2086
           shellcheck $scripts
+      - name: install.sh tests (stubbed claude, temporary home)
+        run: bash tests/install.test.sh
       - name: Syntax-check the zsh script (shellcheck can't read zsh)
         run: zsh -n scripts/orca-skill-sync.sh
       - name: install.sh --help

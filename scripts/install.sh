@@ -5,9 +5,9 @@
 #   ./scripts/install.sh              # install or update (safe to re-run)
 #   ./scripts/install.sh --uninstall  # stop the sync jobs (mirrored skills and scripts stay)
 #
-# Reads config.env. Needs macOS (the sync jobs use launchd) and at least one
-# project bootstrapped from factory-repo-template on this machine, so the
-# skill plugins it mirrors are installed.
+# Reads config.env. Needs macOS (the sync jobs use launchd) and Claude Code.
+# Any skill plugin in SKILL_PLUGINS that isn't installed yet is installed here,
+# at user scope, so no project made from factory-repo-template is needed first.
 
 set -euo pipefail
 
@@ -40,9 +40,22 @@ set +a
 : "${LAUNCHD_LABEL_PREFIX:=com.$USER}"
 
 read -r -a plugins <<< "$SKILL_PLUGINS"
+read -r -a marketplaces <<< "${SKILL_MARKETPLACES:-}"
 for entry in "${plugins[@]}"; do
   [[ "$entry" == *@* ]] || die "SKILL_PLUGINS entry '$entry' must be plugin@marketplace"
 done
+# (marketplaces can be empty: ${arr[@]} of an empty array is an error in bash 3.2 with set -u)
+for pair in ${marketplaces[@]+"${marketplaces[@]}"}; do
+  [[ "$pair" == *=* ]] || die "SKILL_MARKETPLACES entry '$pair' must be name=owner/repo"
+done
+
+# GitHub repo of a marketplace that isn't built in, from SKILL_MARKETPLACES. Empty if none.
+marketplace_source() {
+  local pair
+  for pair in ${marketplaces[@]+"${marketplaces[@]}"}; do
+    if [[ "${pair%%=*}" == "$1" ]]; then printf '%s' "${pair#*=}"; return; fi
+  done
+}
 
 # Run orca-skill-sync.sh for one plugin@marketplace entry.
 # (Written for the bash 3.2 that ships with macOS.)
@@ -72,9 +85,8 @@ fi
 for tool in git zsh perl; do
   command -v "$tool" >/dev/null || die "$tool not found"
 done
-for tool in claude gh; do
-  command -v "$tool" >/dev/null || say "warning: $tool not found; the bots need it"
-done
+command -v claude >/dev/null || die "Claude Code not found. Install it from https://code.claude.com, sign in, then run this again. Nothing was changed."
+command -v gh >/dev/null || say "warning: gh not found; the bots need it"
 
 # ── Scripts ──────────────────────────────────────────────────────────
 mkdir -p "$BIN_DIR"
@@ -89,23 +101,32 @@ case ":$PATH:" in
 esac
 
 # ── Plugins must be installed before they can be mirrored ────────────
-missing=()
+# The mirror copies from Claude Code's plugin cache, which fills when a plugin is
+# installed. Install any that are missing at user scope; they stay enabled.
 for entry in "${plugins[@]}"; do
   plugin="${entry%@*}" marketplace="${entry#*@}"
   cache="$HOME/.claude/plugins/cache/$marketplace/$plugin"
-  if ! compgen -G "$cache/*/" >/dev/null; then
-    missing+=("$entry")
+  if compgen -G "$cache/*/" >/dev/null; then
+    say "plugin already installed: $entry"
+    continue
   fi
+  source_repo="$(marketplace_source "$marketplace")"
+  if [[ -n "$source_repo" ]]; then
+    say "adding marketplace $source_repo"
+    # Adding a marketplace that is already added may fail harmlessly; the install below decides.
+    claude plugin marketplace add "$source_repo" || say "note: 'claude plugin marketplace add $source_repo' failed; trying the install anyway"
+  fi
+  say "installing plugin $entry"
+  if ! claude plugin install "$entry" --scope user; then
+    hint=""
+    if [[ -z "$source_repo" ]]; then
+      hint=" If '$marketplace' isn't a marketplace Claude Code already knows, add it to SKILL_MARKETPLACES in config.env as $marketplace=owner/repo, then run this again."
+    fi
+    die "could not install plugin $plugin: 'claude plugin install $entry --scope user' failed.$hint"
+  fi
+  compgen -G "$cache/*/" >/dev/null \
+    || die "installed plugin $plugin, but nothing appeared in $cache"
 done
-if (( ${#missing[@]} > 0 )); then
-  echo >&2
-  echo "install: these plugins aren't installed on this machine yet:" >&2
-  printf '  %s\n' "${missing[@]}" >&2
-  echo >&2
-  echo "Bootstrap a project from factory-repo-template first (open claude there, accept" >&2
-  echo "the trust prompt, run ./scripts/bootstrap.sh), then run this again." >&2
-  exit 1
-fi
 
 # ── Sync jobs ────────────────────────────────────────────────────────
 for entry in "${plugins[@]}"; do
