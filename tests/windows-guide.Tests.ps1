@@ -43,6 +43,19 @@ Test-Case 'the git sources in the guide match SKILL_GIT_SOURCES in config.exampl
   Assert-True ($guide.Contains('Node.js')) 'the guide does not mention Node.js 22'
 }
 
+Test-Case 'the MCP servers in the guide match BOT_MCP_SERVERS in config.example.env' {
+  $config = [System.IO.File]::ReadAllText((Join-Path $repo 'config.example.env'))
+  $m = [regex]::Match($config, '(?s)BOT_MCP_SERVERS="(.*?)"')
+  Assert-True $m.Success 'BOT_MCP_SERVERS not found'
+  $lines = @($m.Groups[1].Value -split "`n" | Where-Object { $_.Trim() -ne '' -and -not $_.Trim().StartsWith('#') })
+  Assert-True ($lines.Count -ge 2) 'expected the Reviewer and the Designer server'
+  foreach ($line in $lines) {
+    $bot, $name, $cmd = $line.Trim() -split '\|', 3
+    $cmd = $cmd.Replace('\${STITCH_API_KEY}', '$env:STITCH_API_KEY')
+    Assert-True ($guide.Contains("orca bot tools add `"$cmd`" --name $name --bot $bot")) "no manual command for $bot / $name"
+  }
+}
+
 Test-Case 'the parameters the guide uses exist on the mirror script' {
   $script = [System.IO.File]::ReadAllText((Join-Path (Join-Path $repo 'scripts') 'orca-skill-sync.ps1'))
   foreach ($param in @('Plugin', 'Marketplace', 'CacheRoot', 'GitSource', 'GitCache')) {

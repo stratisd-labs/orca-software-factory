@@ -36,6 +36,21 @@ The first download of Stitch's skills failed, which is usually the network. Chec
 **`install: SKILL_GIT_SOURCES entry '...' must be name=https://...`**
 Git sources are public repositories over https, written as `name=https://host/owner/repo`. An ssh address (`git@github.com:...`) is refused.
 
+**`install: warning: Orca's command line ('orca') was not found` (or `could not reach Orca`)**
+`install.sh` registers each bot's MCP servers through Orca's `orca` command. Without it, or while Orca isn't running, it prints the commands (the Stitch key shown as `<your Stitch API key>`) and carries on, so the skills are installed anyway. Start Orca, make sure `orca` runs in your terminal, and run `./scripts/install.sh` again. The commands are also in `docs/windows-setup.md`, step 8.
+
+**`install: bots not created in Orca yet: Reviewer, Designer`**
+Expected on the first run: the bots are created after it. Create them, then run `./scripts/install.sh` again.
+
+**`install: skipped stitch for Designer: it needs STITCH_API_KEY`**
+Stitch is only registered when `STITCH_API_KEY` is set in `config.env`. Without a key the Designer builds an HTML prototype. Get a key at stitch.withgoogle.com (Settings > API Keys), put it in `config.env` and run `./scripts/install.sh` again. It is never printed; it does sit in Orca's own tool settings for the Designer on your computer.
+
+**`install: warning: could not register <name> for <bot>`**
+Orca refused the tool. Run the command printed under it by hand to see Orca's full message (put your real key in place of the placeholder), then check the bot's servers by name with `orca bot tools --bot <bot> --json | jq -r '.result.own[].name'`. Plain `orca bot tools --bot <bot>` prints each server's full command, and the Designer's contains your Stitch key.
+
+**A bot is missing a tool it should have**
+Run `orca bot tools --bot <name> --json | jq -r '.result.own[].name'` (without `--json` and `jq` Orca prints each server's full command, and the Designer's contains your Stitch key). If the server isn't listed, run `./scripts/install.sh` again (the bot may have been created after the last run). To replace a server by hand: `orca bot tools rm <name> --bot <bot>`, then run `install.sh` again.
+
 **`install: macOS only`**
 The sync jobs use launchd. On Windows, follow [windows-setup.md](windows-setup.md). On Linux, run `~/bin/orca-skill-sync.sh` yourself (from cron, for example) with `PLUGIN`, `MARKETPLACE` and `DEST` set.
 
