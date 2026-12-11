@@ -19,11 +19,22 @@ Claude Code downloaded the plugin over SSH, and your network blocks port 22. `in
 **`install: warning: update failed for <plugin> (kept <version>)`**
 Not fatal: `install.sh` kept the version you have and went on. Likely causes: you are offline, GitHub is unreachable, or the update needs a confirmation from a person (a marketplace changed the command that installs the plugin). Run the command it printed, `claude plugin update <plugin>@<marketplace> --scope user`, in a normal terminal and answer its prompt, then run `./scripts/install.sh` again. `install.sh` never answers such a prompt for you.
 
-**`install: stopped the sync job of <plugin>, which is no longer in SKILL_PLUGINS`**
+**`install: stopped the sync job of <plugin>, which is no longer in SKILL_PLUGINS`** (or `SKILL_GIT_SOURCES`)
 Expected after you remove a plugin from `SKILL_PLUGINS`. Only that plugin's hourly job is stopped. Its mirrored skills in `~/orca-skills/<plugin>` and the plugin itself stay. To remove them if you want them gone, `install.sh` prints the two commands with the real names filled in: `rm -rf "$ORCA_SKILLS_DIR/<plugin>"` (by default `~/orca-skills/<plugin>`) and `claude plugin uninstall <plugin> --scope user` (add `@<marketplace>` if the name is ambiguous). Unlink the folder from the bots in Orca and remove it from Orca's projects first.
+
+For a git source (Stitch's skills) that you remove from `SKILL_GIT_SOURCES`, the hint is different, because it isn't a plugin: `rm -rf "$ORCA_SKILLS_DIR/<name>" "$HOME/.cache/orca-skill-sync/<name>"` removes the mirror and the download. There is no `claude plugin uninstall` for it.
 
 **`install: could not install plugin <name>: 'claude plugin install ...' failed`**
 `install.sh` installs any missing plugin itself, at user scope, and the plugins stay enabled in your own Claude Code sessions. Run the command it printed by hand and read its error. If the marketplace isn't known, add it to `SKILL_MARKETPLACES` in `config.env` as `name=owner/repo` (the addyosmani one is there already) and run `./scripts/install.sh` again. Plugins that did install are skipped on the next run.
+
+**`install: warning: Node.js not found` (or `Node.js 20 found, but the Designer needs 22 or newer`)**
+Only a warning: nothing in `install.sh` needs Node.js. The Designer's Modern Web Guidance and `DESIGN.md` lint commands do, so install Node.js 22 or newer from https://nodejs.org before you use the Designer.
+
+**`install: could not download or mirror stitch-skills from https://github.com/...`**
+The first download of Stitch's skills failed, which is usually the network. Check you can reach github.com over https, then run `./scripts/install.sh` again. Later runs only warn if an update fails (`orca-skill-sync: could not update ...; keeping what is already downloaded`) and keep the skills they have. The download lives in `~/.cache/orca-skill-sync/<name>`: delete that folder to start it from scratch.
+
+**`install: SKILL_GIT_SOURCES entry '...' must be name=https://...`**
+Git sources are public repositories over https, written as `name=https://host/owner/repo`. An ssh address (`git@github.com:...`) is refused.
 
 **`install: macOS only`**
 The sync jobs use launchd. On Windows, follow [windows-setup.md](windows-setup.md). On Linux, run `~/bin/orca-skill-sync.sh` yourself (from cron, for example) with `PLUGIN`, `MARKETPLACE` and `DEST` set.
@@ -36,7 +47,7 @@ macOS ships bash 3.2. The scripts are written for it, but if you hit something t
 The Windows path is [not yet tested on Windows](windows-setup.md). Start with the symptom.
 
 **Plugin cache missing: `orca-skill-sync: no installed versions under ...`**
-The mirror copies from Claude Code's plugin cache, which only fills when a plugin is installed. Install the two plugins as in step 2 of the guide (`claude plugin marketplace add addyosmani/agent-skills`, then `claude plugin install mattpocock-skills@claude-plugins-official --scope user` and `claude plugin install agent-skills@addy-agent-skills --scope user`). Then check `Get-ChildItem $HOME\.claude\plugins\cache`: it should list a folder for the plugin's marketplace, with the plugin in it. If the folder is somewhere else on your machine, pass `-CacheRoot <that folder>` to the mirror and add it to the scheduled task's arguments.
+The mirror copies from Claude Code's plugin cache, which only fills when a plugin is installed. Install the plugins as in step 2 of the guide (`claude plugin marketplace add addyosmani/agent-skills`, then `claude plugin install mattpocock-skills@claude-plugins-official --scope user`, `claude plugin install agent-skills@addy-agent-skills --scope user`, and the same for `demolab` and `modern-web-guidance`). Stitch's skills are not a plugin: the mirror downloads them with `git`. Then check `Get-ChildItem $HOME\.claude\plugins\cache`: it should list a folder for the plugin's marketplace, with the plugin in it. If the folder is somewhere else on your machine, pass `-CacheRoot <that folder>` to the mirror and add it to the scheduled task's arguments.
 
 **Plugin install fails with `Operation timed out` on port 22, or the plugins end up in the wrong folder**
 - *Timeout on port 22:* Claude Code downloaded the plugin over SSH and your network blocks that port. Make Git use HTTPS for GitHub, then run the install command again: `git config --global url."https://github.com/".insteadOf "git@github.com:"`. To check, run `ssh -T git@github.com`: if that hangs too, it is the network.

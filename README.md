@@ -64,12 +64,17 @@ This:
 
 - copies the scripts to `~/bin`
 - stops if Claude Code isn't installed, before changing anything
-- installs any skill plugin that is missing, at user scope (it adds the addyosmani marketplace first, from `SKILL_MARKETPLACES` in `config.env`). The plugins stay enabled; plugins already installed are skipped
-- starts an hourly launchd job per plugin that mirrors its skills into `~/orca-skills/<plugin>/.claude/skills`
+- installs any skill plugin that is missing, at user scope (it adds each marketplace that isn't built in first, from `SKILL_MARKETPLACES` in `config.env`). The plugins stay enabled; plugins already installed are updated
+- downloads the skills in `SKILL_GIT_SOURCES` (Stitch's design skills, which are not a Claude Code plugin) with a shallow `git` clone in `~/.cache/orca-skill-sync`, and updates it on every run
+- starts an hourly launchd job per plugin and per git source that mirrors its skills into `~/orca-skills/<name>/.claude/skills`
+- warns, without stopping, if Node.js 22 or newer isn't installed: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need it
+- never prints `STITCH_API_KEY`, the optional Stitch key in `config.env`: it only says whether one is set
+
+The Designer's skills are `demolab` and `modern-web-guidance` (Google's plugins) and `stitch-skills`. If your `config.env` predates them, copy the `SKILL_PLUGINS`, `SKILL_MARKETPLACES` and `SKILL_GIT_SOURCES` lines from `config.example.env`, then run `./scripts/install.sh` again.
 
 **If you delete the clone later:** the hourly sync jobs and worktree setup keep working, because they run from `~/bin` and write to `~/orca-skills`, and the pasted prompts live in Orca. Updating and uninstalling need the clone and your `config.env` (`git pull`, `install.sh`, `render-souls.sh`, `install.sh --uninstall`). `config.env` is git-ignored, so deleting the folder deletes it too: keep a copy somewhere first.
 
-Orca bots don't load Claude Code plugins, and they ignore symlinks that point outside a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). The mirror gives them real skill folders they can read. The hourly job only copies the version of each plugin that is already installed on your Mac; it never downloads a new one. New versions arrive when you re-run `./scripts/install.sh` (see [Updating](#updating)).
+Orca bots don't load Claude Code plugins, and they ignore symlinks that point outside a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). The mirror gives them real skill folders they can read. The hourly jobs of the plugins only copy the version that is already installed on your Mac; they never download a new one. Stitch's skills are not a plugin, so their job fetches the newest commit from GitHub every hour. New plugin versions arrive when you re-run `./scripts/install.sh` (see [Updating](#updating)).
 
 ### 3. Render the prompts
 
@@ -224,7 +229,7 @@ Paste any changed `out/<bot>/SOUL.md` into that bot. `CHANGELOG.md` says which p
 
 **Running `install.sh` again is the update.** Each run brings the setup in line with `config.env`:
 
-- It refreshes the plugins' marketplaces, installs plugins that are missing and updates installed ones to their latest version. For each plugin it says whether it was installed, updated from one version to another, or already up to date.
+- It refreshes the plugins' marketplaces, installs plugins that are missing and updates installed ones to their latest version. It also updates the download of each git source (Stitch's skills) to its newest commit; a failed update only warns and keeps the skills it has. For each plugin it says whether it was installed, updated from one version to another, or already up to date.
 - It mirrors the newest version into the bots' skill folders in the same run, so you don't wait for the hourly sync.
 - If an update fails (you are offline, for example), it prints a warning, keeps the version you have and carries on. It never answers a confirmation prompt for you: an update that needs one counts as failed, and the warning shows the command to run by hand.
 - It stops the hourly sync job of any plugin you removed from `SKILL_PLUGINS`. The plugin and its mirrored skill folder stay in place.
