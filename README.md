@@ -69,6 +69,9 @@ This:
 - starts an hourly launchd job per plugin and per git source that mirrors its skills into `~/orca-skills/<name>/.claude/skills`
 - warns, without stopping, if Node.js 22 or newer isn't installed: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need it
 - never prints `STITCH_API_KEY`, the optional Stitch key in `config.env`: it only says whether one is set
+- sets up Orca for the bots that **already exist** there: it adds each skill folder as a project, sets each bot's model from its `bots/<bot>/bot.yaml` (`model_id`), registers the bots' MCP servers, and renders the prompts and names each bot whose prompt changed since the last run (Orca's command line can't write a prompt, so you paste it). Bots you haven't created yet are skipped and named. Without Orca's command line it warns, lists these steps for you to do by hand, and carries on
+
+**The order is: run `install.sh`, create the bots by hand, run `install.sh` again, then link each bot's skill folders by hand.** Creating the bots and linking their skill folders are the only Orca steps the script can't do.
 
 The Designer's skills are `demolab` and `modern-web-guidance` (Google's plugins) and `stitch-skills`. If your `config.env` predates them, copy the `SKILL_PLUGINS`, `SKILL_MARKETPLACES` and `SKILL_GIT_SOURCES` lines from `config.example.env`, then run `./scripts/install.sh` again.
 
@@ -86,7 +89,7 @@ This fills the placeholders in `bots/*/SOUL.md` from `config.env` and writes the
 
 ### 4. Add the skill folders to Orca as projects
 
-Orca can only link a **project** to a bot as a skill source, so each mirrored skill folder has to be added to Orca as its own project first. Do this before you create the bots.
+Orca can only link a **project** to a bot as a skill source, so each mirrored skill folder has to be added to Orca as its own project first. `./scripts/install.sh` already did this for you if Orca was running; check that the projects are in Orca's project list, and otherwise add them as below.
 
 1. In Orca, add `~/orca-skills/mattpocock-skills` as a project, the same way you add any local folder.
 2. Add `~/orca-skills/agent-skills` as a second, separate project.
@@ -234,13 +237,14 @@ git pull
 ./scripts/render-souls.sh
 ```
 
-Paste any changed `out/<bot>/SOUL.md` into that bot. `CHANGELOG.md` says which prompts changed.
+Paste into each bot the `out/<bot>/SOUL.md` that `install.sh` named as changed. `CHANGELOG.md` says which prompts changed.
 
 **Running `install.sh` again is the update.** Each run brings the setup in line with `config.env`:
 
 - It refreshes the plugins' marketplaces, installs plugins that are missing and updates installed ones to their latest version. It also updates the download of each git source (Stitch's skills) to its newest commit; a failed update only warns and keeps the skills it has. For each plugin it says whether it was installed, updated from one version to another, or already up to date.
 - It mirrors the newest version into the bots' skill folders in the same run, so you don't wait for the hourly sync.
 - If an update fails (you are offline, for example), it prints a warning, keeps the version you have and carries on. It never answers a confirmation prompt for you: an update that needs one counts as failed, and the warning shows the command to run by hand.
+- It also sets each existing bot's model, adds missing skill projects, and names the bots whose prompt changed since the last run, so re-running it updates models and tells you which prompts to paste. The previous rendered prompt is kept in `~/.local/state/orca-software-factory/prompts/<bot>.md.previous`.
 - It stops the hourly sync job of any plugin you removed from `SKILL_PLUGINS`. The plugin and its mirrored skill folder stay in place.
 
 The hourly sync still carries any plugin update you make yourself through Claude Code to the bots. When a bot suddenly behaves differently, check the plugins' recent changes before your prompts.
