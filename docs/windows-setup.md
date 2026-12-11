@@ -143,13 +143,13 @@ Get-ScheduledTaskInfo -TaskName 'orca-skill-sync mattpocock-skills' | Format-Lis
 
 On macOS, `render-souls.sh` fills three placeholders in each bot's prompt from `config.env`. On Windows you do it yourself, in a copy of each prompt:
 
-1. In File Explorer, open `%USERPROFILE%\orca-software-factory\bots\<bot>\SOUL.md` for `planner`, `coder` and `reviewer`.
-2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. Each file has exactly one placeholder (`{{GITHUB_IDENTITY}}` in the Planner's and Coder's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's).
+1. In File Explorer, open `%USERPROFILE%\orca-software-factory\bots\<bot>\SOUL.md` for `planner`, `designer`, `coder` and `reviewer`.
+2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. Each file has exactly one placeholder (`{{GITHUB_IDENTITY}}` in the Planner's, Designer's and Coder's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's).
 3. Save each under a new name, not over the original, so a later `git pull` still works: for example `SOUL.rendered.md` in the same folder, or in a folder of your own.
 
 `DEFAULT` is `GITHUB_DEFAULT_ACCOUNT`, `REVIEWER` is `GITHUB_REVIEWER_ACCOUNT`, `ALT` is `GITHUB_ALT_ACCOUNT` and `OWNER` is `GITHUB_ALT_OWNERS` (several owners are joined as in the last row).
 
-| Your setup | `{{GITHUB_IDENTITY}}` (Planner, Coder) | `{{GITHUB_REVIEWER_IDENTITY}}` (Reviewer) |
+| Your setup | `{{GITHUB_IDENTITY}}` (Planner, Designer, Coder) | `{{GITHUB_REVIEWER_IDENTITY}}` (Reviewer) |
 | --- | --- | --- |
 | One account, plus a reviewer account | `act as @DEFAULT.` | `act as @REVIEWER.` |
 | Plus an optional second account for one owner | `act as @DEFAULT by default, and as @ALT in repos owned by OWNER.` | `act as @REVIEWER by default, and as @ALT in repos owned by OWNER.` |
@@ -165,10 +165,11 @@ Orca can only link a **project** to a bot as a skill source, so each mirrored sk
 
 1. In Orca, add `C:\Users\<you>\orca-skills\mattpocock-skills` as a project, the same way you add any local folder.
 2. Add `C:\Users\<you>\orca-skills\agent-skills` as a second, separate project.
+3. For the Designer, add `demolab`, `modern-web-guidance` and `stitch-skills` from the same folder the same way, each as its own project.
 
-Or from PowerShell: `orca repo add --path $HOME\orca-skills\mattpocock-skills`, then the same for `agent-skills`.
+Or from PowerShell: `orca repo add --path $HOME\orca-skills\mattpocock-skills`, then the same for each other folder.
 
-- **Add the two plugin folders, not `orca-skills` itself.** The parent folder has no `.claude\skills` of its own, so linking it gives a bot nothing.
+- **Add each skill folder, not `orca-skills` itself.** The parent folder has no `.claude\skills` of its own, so linking it gives a bot nothing.
 - **They need no Setup Script and no room.** They are not code projects.
 - **Never edit them.** The hourly task overwrites their contents.
 
@@ -176,18 +177,19 @@ Or from PowerShell: `orca repo add --path $HOME\orca-skills\mattpocock-skills`, 
 
 ## 8. Create the bots and rooms in Orca
 
-Follow [README step 5](../README.md#5-create-the-bots-in-orca) for the three bots: the same four steps (create with the exact name, set agent and model, paste the prompt, link the skill projects), the same warning not to link `agent-skills` to the Planner, and the same skills check. Differences on Windows:
+Follow [README step 5](../README.md#5-create-the-bots-in-orca) for the four bots: the same four steps (create with the exact name, set agent and model, paste the prompt, link the skill projects), the same warning not to link `agent-skills` to the Planner or the Designer, and the same skills check. Differences on Windows:
 
 - **Prompt:** paste the filled-in copy from step 6, not `out\<bot>\SOUL.md`.
-- **Skill projects to link** are the two you added in step 7:
+- **Skill projects to link** are the ones you added in step 7 (for the Designer, also `demolab`, `modern-web-guidance` and `stitch-skills`, added the same way from `%USERPROFILE%\orca-skills`):
 
   | Bot | Link |
   | --- | --- |
   | `Planner` | `mattpocock-skills` only. **Not `agent-skills`.** |
+  | `Designer` | `demolab`, `modern-web-guidance` and `stitch-skills`. **Not `agent-skills` or `mattpocock-skills`.** |
   | `Coder` | `mattpocock-skills` and `agent-skills` |
   | `Reviewer` | `mattpocock-skills` and `agent-skills` |
 
-- **Check:** in each bot's chat ask `List the skills you can use.` and compare with [the README's table](../README.md#5-create-the-bots-in-orca). Skills that only start when you type their slash command (`to-spec`, `to-tickets`, `grill-with-docs`, `grill-me` for the Planner; `implement`, `implement-spec` for the Coder) show as linked but not startable. That is expected.
+- **Check:** in each bot's chat ask `List the skills you can use.` and compare with [the README's table](../README.md#5-create-the-bots-in-orca) (the Designer should report `gemini-frontend-design`, `modern-web-guidance` and Stitch's design skills (for example `extract-design-md`)). Skills that only start when you type their slash command (`to-spec`, `to-tickets`, `grill-with-docs`, `grill-me` for the Planner; `implement`, `implement-spec` for the Coder) show as linked but not startable. That is expected.
 
 - **MCP servers.** There is no `install.sh` on Windows, so register each bot's servers by hand, in a terminal where Orca's `orca` command works, once the bot exists. Only that bot gets the server:
 
