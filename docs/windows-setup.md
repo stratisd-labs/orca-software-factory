@@ -94,7 +94,7 @@ If it says `no installed versions under ...`, the plugin isn't installed on this
 
 ## 5. Repeat the mirror every hour with Task Scheduler
 
-The mirror runs once each time you start it. Task Scheduler starts it every hour. It only copies the version of each plugin that is already installed; it never downloads a new one. New versions arrive when you follow the [Updating](#updating) steps. Make **one task per mirror**, so five tasks: the four plugins and Stitch's skills.
+The mirror runs once each time you start it. Task Scheduler starts it every hour. The four plugin tasks only copy the version of each plugin that is already installed; they never download a new one. The `stitch-skills` task is different: it is not a plugin, so each run fetches Stitch's newest commit from GitHub and mirrors it. New plugin versions arrive when you follow the [Updating](#updating) steps. Make **one task per mirror**, so five tasks: the four plugins and Stitch's skills.
 
 First get your home folder, since Task Scheduler is simplest with full paths:
 

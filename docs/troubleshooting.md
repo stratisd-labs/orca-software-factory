@@ -19,8 +19,10 @@ Claude Code downloaded the plugin over SSH, and your network blocks port 22. `in
 **`install: warning: update failed for <plugin> (kept <version>)`**
 Not fatal: `install.sh` kept the version you have and went on. Likely causes: you are offline, GitHub is unreachable, or the update needs a confirmation from a person (a marketplace changed the command that installs the plugin). Run the command it printed, `claude plugin update <plugin>@<marketplace> --scope user`, in a normal terminal and answer its prompt, then run `./scripts/install.sh` again. `install.sh` never answers such a prompt for you.
 
-**`install: stopped the sync job of <plugin>, which is no longer in SKILL_PLUGINS`**
+**`install: stopped the sync job of <plugin>, which is no longer in SKILL_PLUGINS`** (or `SKILL_GIT_SOURCES`)
 Expected after you remove a plugin from `SKILL_PLUGINS`. Only that plugin's hourly job is stopped. Its mirrored skills in `~/orca-skills/<plugin>` and the plugin itself stay. To remove them if you want them gone, `install.sh` prints the two commands with the real names filled in: `rm -rf "$ORCA_SKILLS_DIR/<plugin>"` (by default `~/orca-skills/<plugin>`) and `claude plugin uninstall <plugin> --scope user` (add `@<marketplace>` if the name is ambiguous). Unlink the folder from the bots in Orca and remove it from Orca's projects first.
+
+For a git source (Stitch's skills) that you remove from `SKILL_GIT_SOURCES`, the hint is different, because it isn't a plugin: `rm -rf "$ORCA_SKILLS_DIR/<name>" "$HOME/.cache/orca-skill-sync/<name>"` removes the mirror and the download. There is no `claude plugin uninstall` for it.
 
 **`install: could not install plugin <name>: 'claude plugin install ...' failed`**
 `install.sh` installs any missing plugin itself, at user scope, and the plugins stay enabled in your own Claude Code sessions. Run the command it printed by hand and read its error. If the marketplace isn't known, add it to `SKILL_MARKETPLACES` in `config.env` as `name=owner/repo` (the addyosmani one is there already) and run `./scripts/install.sh` again. Plugins that did install are skipped on the next run.

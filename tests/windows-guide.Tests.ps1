@@ -106,8 +106,8 @@ Test-Case 'no doc says the hourly job keeps plugins on their latest versions, an
     Assert-True (-not ($doc -match "keeps? them on the plugins' latest")) 'old update wording is still there'
     Assert-True (-not ($doc -match 'keep up with plugin updates')) 'old update wording is still there'
   }
-  Assert-Match $readme 'only copies the version' 'README says what the hourly job does'
-  Assert-Match $guide 'only copies the version' 'guide says what the hourly task does'
+  Assert-Match $readme 'only cop(y|ies) the version' 'README says what the hourly job does'
+  Assert-Match $guide 'only cop(y|ies) the version' 'guide says what the hourly task does'
 }
 
 Test-Case 'both uninstall sections say to unlink and remove the skill projects first' {

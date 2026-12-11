@@ -74,7 +74,7 @@ The Designer's skills are `demolab` and `modern-web-guidance` (Google's plugins)
 
 **If you delete the clone later:** the hourly sync jobs and worktree setup keep working, because they run from `~/bin` and write to `~/orca-skills`, and the pasted prompts live in Orca. Updating and uninstalling need the clone and your `config.env` (`git pull`, `install.sh`, `render-souls.sh`, `install.sh --uninstall`). `config.env` is git-ignored, so deleting the folder deletes it too: keep a copy somewhere first.
 
-Orca bots don't load Claude Code plugins, and they ignore symlinks that point outside a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). The mirror gives them real skill folders they can read. The hourly job only copies the version of each plugin that is already installed on your Mac; it never downloads a new one. New versions arrive when you re-run `./scripts/install.sh` (see [Updating](#updating)).
+Orca bots don't load Claude Code plugins, and they ignore symlinks that point outside a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). The mirror gives them real skill folders they can read. The hourly jobs of the plugins only copy the version that is already installed on your Mac; they never download a new one. Stitch's skills are not a plugin, so their job fetches the newest commit from GitHub every hour. New plugin versions arrive when you re-run `./scripts/install.sh` (see [Updating](#updating)).
 
 ### 3. Render the prompts
 

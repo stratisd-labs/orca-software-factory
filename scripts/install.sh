@@ -246,9 +246,17 @@ for plist in "$HOME/Library/LaunchAgents/$job_prefix"*.plist; do
     [[ "${pair%%=*}" == "$job_plugin" ]] && wanted=1
   done
   if (( wanted == 0 )); then
+    # A git source's job carries its URL (read before the job, and its plist, are removed).
+    is_git_job=0
+    grep -q '<key>GIT_SOURCE</key><string>[^<]' "$plist" && is_git_job=1
     LABEL="$label" "$BIN_DIR/orca-skill-sync.sh" uninstall
-    say "stopped the sync job of $job_plugin, which is no longer in SKILL_PLUGINS or SKILL_GIT_SOURCES (its mirrored skills and the plugin were left in place)"
-    say "  to remove them: rm -rf \"$ORCA_SKILLS_DIR/$job_plugin\"   and   claude plugin uninstall $job_plugin --scope user"
+    if (( is_git_job )); then
+      say "stopped the sync job of $job_plugin, which is no longer in SKILL_GIT_SOURCES (its mirrored skills and its download were left in place)"
+      say "  to remove them: rm -rf \"$ORCA_SKILLS_DIR/$job_plugin\" \"$HOME/.cache/orca-skill-sync/$job_plugin\""
+    else
+      say "stopped the sync job of $job_plugin, which is no longer in SKILL_PLUGINS (its mirrored skills and the plugin were left in place)"
+      say "  to remove them: rm -rf \"$ORCA_SKILLS_DIR/$job_plugin\"   and   claude plugin uninstall $job_plugin --scope user"
+    fi
   fi
 done
 

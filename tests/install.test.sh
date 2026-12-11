@@ -445,6 +445,23 @@ expect "stops the job of a removed git source" "out: $OUT" absent "$agents/com.$
 expect "leaves the configured Stitch job" "out: $OUT" exists "$agents/com.$me.orca-skill-sync.stitch-skills.plist"
 rm -rf "$T"
 
+# 13. Removing a git source: its job is stopped with a hint that fits (no claude plugin uninstall).
+new_sandbox
+cache_all
+sed -i.bak 's#^SKILL_GIT_SOURCES=.*#SKILL_GIT_SOURCES="stitch-skills=https://github.com/google-labs-code/stitch-skills extra-src=https://example.com/x/extra"#' "$T/repo/config.env"
+run_install
+expect "a second git source gets its own job" "out: $OUT" exists "$T/home/Library/LaunchAgents/com.$me.orca-skill-sync.extra-src.plist"
+sed -i.bak 's#^SKILL_GIT_SOURCES=.*#SKILL_GIT_SOURCES="stitch-skills=https://github.com/google-labs-code/stitch-skills"#' "$T/repo/config.env"
+run_install
+expect "stops the job of the removed git source" "out: $OUT" absent "$T/home/Library/LaunchAgents/com.$me.orca-skill-sync.extra-src.plist"
+expect "says it is no longer in SKILL_GIT_SOURCES" "out: $OUT" out_has "stopped the sync job of extra-src, which is no longer in SKILL_GIT_SOURCES"
+expect "hints how to remove the mirror and the download" "out: $OUT" \
+  out_has "rm -rf \"$T/home/orca-skills/extra-src\" \"$T/home/.cache/orca-skill-sync/extra-src\""
+expect "does not suggest claude plugin uninstall for a git source" "out: $OUT" not_out_has "claude plugin uninstall extra-src"
+expect "leaves the download in place" "out: $OUT" exists "$T/home/.cache/orca-skill-sync/extra-src"
+expect "keeps the Stitch job" "out: $OUT" exists "$T/home/Library/LaunchAgents/com.$me.orca-skill-sync.stitch-skills.plist"
+rm -rf "$T"
+
 echo
 echo "$passes passed, $failures failed"
 [[ "$failures" == 0 ]]
