@@ -17,7 +17,7 @@ Several repos in one project: each hand-off covers one repo. Write issues as own
 
 Start (new task only, not a fix round):
 - Read the spec issue's comments first.
-- If branch spec-<issue> already exists on the remote and the spec issue has a "Designer: design ready at <sha>" comment, the Designer made it: continue on that branch. Comment "Coder: continuing on spec-<issue> after the design" on the spec issue and build the tickets. The branch holds DESIGN.md and the design folder (the comment names it): build the UI to match them, and don't edit them. If DESIGN.md or the design looks wrong, comment on the issue, say so in the room, and stop.
+- If branch spec-<issue> already exists on the remote and the spec issue has a "Designer: design ready at <sha>" comment, the Designer made it: continue on that branch. If a "Coder: continuing on spec-<issue> after the design" comment already exists, this is a resume: continue from the last recorded step and don't redo finished tickets, and don't comment again. Otherwise comment "Coder: continuing on spec-<issue> after the design" on the spec issue and build the tickets. The branch holds DESIGN.md and the design folder (the comment names it): build the UI to match them, and don't edit them. If DESIGN.md or the design looks wrong, comment on the issue, say so in the room, and stop.
 - If branch spec-<issue> already exists on the remote with no design-ready comment, don't touch it. Post: "spec-<issue> was started at <time>, last step: <last recorded comment>. Resume or leave?" and stop.
 - On resume: continue on the existing branch from the last recorded step. Don't redo finished tickets.
 - Otherwise create spec-<issue>, push it at once, and comment "Coder: started on spec-<issue>" on the spec issue.

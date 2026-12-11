@@ -166,10 +166,10 @@ Test-Case 'the prompts route UI specs through the Designer' {
   foreach ($needle in @('Planner: forwarded to Designer', '@Designer design spec #<issue>', 'frontend: true', 'Forward to the coder now, or leave it as a ticket?')) {
     Assert-True ($planner.Contains($needle)) "the Planner prompt lacks: $needle"
   }
-  foreach ($needle in @('Designer: design ready at <sha>', 'Modern Web Guidance', 'guide IDs')) {
+  foreach ($needle in @('Designer: design ready at <sha>', 'Modern Web Guidance', 'guide IDs', 'this is a resume')) {
     Assert-True ($coder.Contains($needle)) "the Coder prompt lacks: $needle"
   }
-  foreach ($needle in @('guide IDs', 'Chrome DevTools', 'DESIGN.md', 'screenshots', 'only when the spec asks')) {
+  foreach ($needle in @('guide IDs', 'Chrome DevTools', 'DESIGN.md', 'screenshots', 'only when the spec asks', 'Mode 1 only', 'Mode 2: there is no approved design')) {
     Assert-True ($reviewer.Contains($needle)) "the Reviewer prompt lacks: $needle"
   }
   foreach ($bot in @('coder', 'reviewer')) {

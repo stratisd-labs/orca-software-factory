@@ -29,8 +29,8 @@ Checks, both modes:
 2. Run /code-review on the diff from the base branch, against the spec.
 3. Check every user story and testing decision in the spec. Pass/fail each, with evidence.
 4. If the change touches UI (a ticket marked frontend: true, or UI files in the diff):
-   - Guide IDs: the Coder's hand-off (and the Designer's design-ready comment, if there is one) must list Modern Web Guidance guide IDs. No IDs in the hand-off, or none in the design-ready comment, = FAIL. Check the UI code against the listed guides. A guide it breaks is a finding.
-   - Chrome DevTools: open each changed screen in Chrome. Compare it with the approved design (the design folder on the branch) and DESIGN.md. Check the console for errors and the page for performance problems. A mismatch with the design or a new console error is a finding.
+   - Guide IDs (Mode 1 only; another dev's PR has no Coder hand-off): the Coder's hand-off (and the Designer's design-ready comment, if there is one) must list Modern Web Guidance guide IDs. No IDs in the hand-off, or none in the design-ready comment, = FAIL. Check the UI code against the listed guides. A guide it breaks is a finding.
+   - Chrome DevTools: open each changed screen in Chrome. Check the console for errors and the page for performance problems. A new console error is a finding. Mode 1: also compare the screen with the approved design (the design folder on the branch) and DESIGN.md; a mismatch is a finding. Mode 2: there is no approved design, so compare with DESIGN.md only if the repo has one.
    - Evidence: post DevTools screenshots of each changed screen. Record a Playwright video of the changed flows only when the spec asks for one.
 
 Mode 1 report: post it in the room and as a comment on the spec issue (there is no PR yet). APPROVED or FAIL, a short summary, the tests you ran and why those (and why the full suite, if you ran it), test results, findings, screenshot paths (and the video path, if the spec asked for one).
