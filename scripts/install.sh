@@ -4,6 +4,7 @@
 # Usage:
 #   ./scripts/install.sh              # install or update (safe to re-run)
 #   ./scripts/install.sh --uninstall  # stop the sync jobs (mirrored skills and scripts stay)
+#   ./scripts/install.sh --prompts-pasted  # confirm you pasted the prompts a run named (it names them on every run until then)
 #
 # Reads config.env. Needs macOS (the sync jobs use launchd) and Claude Code.
 # Every run brings the setup in line with config.env, so running it again is how
@@ -12,7 +13,9 @@
 #   - an installed one is updated to its latest version (a failed update only warns),
 #   - the bots' skill folders are mirrored from the newest version right away,
 #   - skills from the git sources in SKILL_GIT_SOURCES (Stitch's) are downloaded or updated and mirrored,
-#   - sync jobs of plugins and git sources no longer in config.env are stopped.
+#   - sync jobs of plugins and git sources no longer in config.env are stopped,
+#   - for the bots that already exist in Orca: the skill folders are added as projects, each bot's model is
+#     set, its MCP servers are registered, and the bots whose rendered prompt changed are named.
 
 set -euo pipefail
 
@@ -26,6 +29,7 @@ mode="install"
 case "${1:-}" in
   "") ;;
   --uninstall) mode="uninstall" ;;
+  --prompts-pasted) mode="prompts-pasted" ;;
   -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
   *) die "unknown option '$1' (try --help)" ;;
 esac
@@ -99,6 +103,27 @@ run_git_sync() {
     INTERVAL="$SKILL_SYNC_INTERVAL" \
     "$BIN_DIR/orca-skill-sync.sh" "$action"
 }
+
+# ── Confirm pasted prompts ───────────────────────────────────────────
+# A prompt a run named stays "to paste" until this is run: only then is the kept copy (what Orca has) updated.
+prompt_state="${XDG_STATE_HOME:-$HOME/.local/state}/orca-software-factory/prompts"
+if [[ "$mode" == "prompts-pasted" ]]; then
+  log="$prompt_state/prompts-to-paste.log"
+  [[ -f "$log" ]] || { say "no prompts are waiting to be pasted"; exit 0; }
+  render_out="$("$root/scripts/render-souls.sh" 2>&1)" || die "./scripts/render-souls.sh failed (check config.env). Its last line: $(printf '%s\n' "$render_out" | tail -n 1)"
+  n=0
+  while read -r src _; do
+    src="${src%:}"
+    [[ -f "$root/out/$src/SOUL.md" ]] || continue
+    kept="$prompt_state/$src.md"
+    if [[ -f "$kept" ]] && ! cmp -s "$kept" "$root/out/$src/SOUL.md"; then cp "$kept" "$kept.previous"; fi
+    cp "$root/out/$src/SOUL.md" "$kept"
+    n=$((n + 1))
+  done < "$log"
+  rm -f "$log"
+  say "recorded $n prompt(s) as pasted. The next run says they are unchanged until a prompt changes."
+  exit 0
+fi
 
 # ── Uninstall ────────────────────────────────────────────────────────
 if [[ "$mode" == "uninstall" ]]; then
@@ -352,12 +377,107 @@ register_mcp_servers() {
       mcp_manual_command "$bot" "$name" "$cmd"
     fi
   done
-  if [[ -n "$missing" ]]; then
-    missing="${missing# }"
-    say "bots not created in Orca yet: ${missing// /, }. Create them, then run ./scripts/install.sh again to register their MCP servers."
+  for bot in $missing; do
+    case " $missing_bots " in *" $bot "*) ;; *) missing_bots="$missing_bots $bot" ;; esac
+  done
+}
+# ── Orca setup: projects, models, prompts ────────────────────────────
+# What Orca's command line allows, for the bots that exist in Orca. Bots not created yet are skipped and
+# named. Orca has no command to read a bot's model or to set its prompt, so:
+#   - the model is set on every run (setting the same value again changes nothing),
+#   - a prompt is not written into Orca. The script renders the prompts and compares each with the copy it
+#     kept (the one you last confirmed pasting); a bot whose prompt differs is named, with the file to paste,
+#     on every run until you run `install.sh --prompts-pasted`, which updates the kept copy.
+missing_bots=""  # bots the steps below found missing in Orca, named once after both steps
+bot_field() {  # file key: the value of a top-level "key: value" line of a bot.yaml, comment removed
+  sed -n "s/^$2:[[:space:]]*\([^[:space:]#]*\).*/\1/p" "$1" | head -n 1
+}
+
+orca_setup() {
+  local known projects dir folder yaml bot model_id out src kept prev_note missing="" changed="" pending=""
+  local state="$prompt_state"
+  local folders=()
+  for entry in "${plugins[@]}"; do folders+=("$ORCA_SKILLS_DIR/${entry%@*}"); done
+  for pair in ${git_sources[@]+"${git_sources[@]}"}; do folders+=("$ORCA_SKILLS_DIR/${pair%%=*}"); done
+
+  echo
+  if ! command -v "$orca_cli" >/dev/null 2>&1; then
+    say "warning: Orca's command line ('$orca_cli') was not found, so Orca was not set up. By hand:"
+    echo "  1. add each skill folder as a project: orca repo add --path <folder>   (${folders[*]})"
+    echo "  2. set each bot's model: orca bot set --bot <name> --model <model_id from bots/<bot>/bot.yaml>"
+    echo "  3. paste out/<bot>/SOUL.md into each bot (run ./scripts/render-souls.sh first)"
+    return 0
+  fi
+  if ! known="$("$orca_cli" bot list --json 2>/dev/null | json_names bots)" || [[ -z "$known" ]]; then
+    say "warning: could not reach Orca, so Orca was not set up. Start Orca and run this again."
+    return 0
+  fi
+
+  # Projects: each mirrored skill folder, never their parent. One already added is left alone.
+  projects="$("$orca_cli" repo list --json 2>/dev/null | perl -MJSON::PP -e 'local $/; my $d = eval { decode_json(<STDIN>) } or exit 0; print "$_->{path}\n" for @{ ($d->{result} || {})->{repos} || [] }')" || projects=""
+  for folder in "${folders[@]}"; do
+    [[ -d "$folder/.claude/skills" ]] || { say "skipped project $(basename "$folder"): $folder has no skills yet"; continue; }
+    if grep -qxF "$folder" <<< "$projects"; then
+      say "project $(basename "$folder") is already added"
+    elif out="$("$orca_cli" repo add --path "$folder" --kind folder 2>&1)"; then
+      say "added project $(basename "$folder")"
+    else
+      say "warning: could not add project $(basename "$folder"): $out"
+      say "  by hand: orca repo add --path $folder"
+    fi
+  done
+
+  # Prompts are rendered once for all bots; a failed render only skips the prompt step.
+  local rendered=0 render_out
+  if render_out="$("$root/scripts/render-souls.sh" 2>&1)"; then rendered=1
+  else say "warning: ./scripts/render-souls.sh failed (check config.env), so prompts were not compared. Its last line: $(printf '%s\n' "$render_out" | tail -n 1)"; fi
+
+  for yaml in "$root"/bots/*/bot.yaml; do
+    dir="$(dirname "$yaml")"; src="$(basename "$dir")"
+    bot="$(bot_field "$yaml" name)"
+    [[ -n "$bot" ]] || continue
+    if ! grep -qxF "$bot" <<< "$known"; then
+      missing="$missing $bot"; continue
+    fi
+    model_id="$(bot_field "$yaml" model_id)"
+    if [[ -n "$model_id" ]]; then
+      if out="$("$orca_cli" bot set --bot "$bot" --model "$model_id" 2>&1)"; then
+        say "set $bot's model to $model_id"
+      else
+        say "warning: could not set $bot's model: $out"
+        say "  by hand: orca bot set --bot $bot --model $model_id"
+      fi
+    fi
+    if (( rendered )) && [[ -f "$root/out/$src/SOUL.md" ]]; then
+      kept="$state/$src.md"; prev_note=""
+      if [[ -f "$kept" ]] && cmp -s "$kept" "$root/out/$src/SOUL.md"; then
+        say "$bot's prompt is unchanged"
+      else
+        if [[ -f "$kept" ]]; then prev_note=" (the one you last confirmed is kept in $kept)"; fi
+        changed="$changed $bot"
+        pending="$pending$src: paste $root/out/$src/SOUL.md into $bot in Orca"$'\n'
+        say "$bot's prompt changed: paste out/$src/SOUL.md into $bot in Orca$prev_note"
+      fi
+    fi
+  done
+  missing_bots="$missing"
+  if (( rendered )); then
+    if [[ -n "$changed" ]]; then
+      mkdir -p "$state"
+      printf '%s' "$pending" > "$state/prompts-to-paste.log"
+      changed="${changed# }"
+      say "prompts to paste: ${changed// /, }. Every run names them until you confirm: after pasting, run ./scripts/install.sh --prompts-pasted (the list is also in $state/prompts-to-paste.log)"
+    else
+      rm -f "$state/prompts-to-paste.log"
+    fi
   fi
 }
+orca_setup
 register_mcp_servers
+if [[ -n "$missing_bots" ]]; then
+  missing_bots="${missing_bots# }"
+  say "bots not created in Orca yet: ${missing_bots// /, }. Create them, then run ./scripts/install.sh again to set their model, compare their prompt and register their MCP servers."
+fi
 
 # ── Next steps ───────────────────────────────────────────────────────
 echo
@@ -374,4 +494,4 @@ else
   say "STITCH_API_KEY is not set: the Designer will build HTML prototypes instead of Stitch screens."
 fi
 echo
-echo "Next: ./scripts/render-souls.sh, then create the bots (see README, step 5), then run ./scripts/install.sh again so each bot's MCP servers are registered."
+echo "Next: create the bots in Orca (see README, step 5), run ./scripts/install.sh again (it sets their models and MCP servers and names the prompts that changed), then link each bot's skill folders."

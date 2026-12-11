@@ -167,7 +167,15 @@ Orca can only link a **project** to a bot as a skill source, so each mirrored sk
 2. Add `C:\Users\<you>\orca-skills\agent-skills` as a second, separate project.
 3. For the Designer, add `demolab`, `modern-web-guidance` and `stitch-skills` from the same folder the same way, each as its own project.
 
-Or from PowerShell: `orca repo add --path $HOME\orca-skills\mattpocock-skills`, then the same for each other folder.
+Or from PowerShell (there is no `install.sh` on Windows to do it for you):
+
+```powershell
+foreach ($name in 'mattpocock-skills','agent-skills') {
+  orca repo add --path "$HOME\orca-skills\$name" --kind folder
+}
+```
+
+For the Designer, add `demolab`, `modern-web-guidance` and `stitch-skills` the same way. Check Orca's project list first if you aren't sure a folder is already a project.
 
 - **Add each skill folder, not `orca-skills` itself.** The parent folder has no `.claude\skills` of its own, so linking it gives a bot nothing.
 - **They need no Setup Script and no room.** They are not code projects.
@@ -180,6 +188,7 @@ Or from PowerShell: `orca repo add --path $HOME\orca-skills\mattpocock-skills`, 
 Follow [README step 5](../README.md#5-create-the-bots-in-orca) for the four bots: the same four steps (create with the exact name, set agent and model, paste the prompt, link the skill projects), the same warning not to link `agent-skills` to the Planner or the Designer, and the same skills check. Differences on Windows:
 
 - **Prompt:** paste the filled-in copy from step 6, not `out\<bot>\SOUL.md`.
+- **Model:** there is no `install.sh` on Windows, so set each bot's model by hand once the bot exists, with `orca bot set --bot <name> --model <model id>`. The ids are in `bots\<bot>\bot.yaml` as `model_id` (`Planner` `claude-opus-5-5`, `Coder` `claude-sonnet-5-5`, `Reviewer` `claude-opus-5-5`, `Designer` `claude-opus-5-5`); the table is in [Models](models.md).
 - **Skill projects to link** are the ones you added in step 7 (for the Designer, also `demolab`, `modern-web-guidance` and `stitch-skills`, added the same way from `%USERPROFILE%\orca-skills`):
 
   | Bot | Link |
@@ -226,7 +235,7 @@ Copy-Item scripts\orca-skill-sync.ps1 $HOME\bin\ -Force
 Copy-Item scripts\orca-worktree-setup.ps1 $HOME\bin\ -Force
 ```
 
-Then redo step 6 for any prompt `CHANGELOG.md` says changed, and paste it into that bot. The scheduled tasks pick up the new script file by themselves.
+Re-set a bot's model with `orca bot set --bot <name> --model <model id>` (the ids are in `bots\<bot>\bot.yaml` as `model_id`; the table is in [Models](models.md)). Then redo step 6 for any prompt `CHANGELOG.md` says changed, and paste it into that bot. (Windows has no `install.sh`, so nothing names changed prompts or remembers what you pasted: the `CHANGELOG.md` entries are the list.) The scheduled tasks pick up the new script file by themselves.
 
 **Update the plugins.** On macOS, `install.sh` does this on every run. On Windows you do the same by hand, in a normal PowerShell window (not one opened inside Orca; or clear `CLAUDE_CONFIG_DIR` first, as in step 2):
 

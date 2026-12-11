@@ -4,6 +4,7 @@
 name: Planner                 # exact: the other prompts @mention this name
 agent: Claude Code
 model: Opus 5.5               # claude-opus-5-5
+model_id: claude-opus-5-5
 computer: your own computer, Mac or Windows
 
 # Prompt: render with ./scripts/render-souls.sh, then paste out/planner/SOUL.md

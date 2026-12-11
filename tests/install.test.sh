@@ -28,6 +28,7 @@ call_has() { grep -qxF -- "$1" "$T/calls"; }
 call_lacks() { ! grep -qF -- "$1" "$T/calls"; }
 is_empty_file() { [[ ! -s "$1" ]]; }
 exists() { [[ -e "$1" ]]; }
+not_exists() { [[ ! -e "$1" ]]; }
 absent() { [[ ! -e "$1" ]]; }
 rc_is_zero() { [[ "$RC" == 0 ]]; }
 rc_not_zero() { [[ "$RC" != 0 ]]; }
@@ -41,7 +42,9 @@ new_sandbox() {
   T="$(mktemp -d)"
   mkdir -p "$T/repo" "$T/home" "$T/stub"
   cp -R "$repo/scripts" "$T/repo/scripts"
+  cp -R "$repo/bots" "$T/repo/bots"
   cp "$repo/config.example.env" "$T/repo/config.env"
+  sed -i.bak -e 's/^GITHUB_DEFAULT_ACCOUNT=.*/GITHUB_DEFAULT_ACCOUNT=test-coder/' -e 's/^GITHUB_REVIEWER_ACCOUNT=.*/GITHUB_REVIEWER_ACCOUNT=test-reviewer/' "$T/repo/config.env"
   : > "$T/calls"
   : > "$T/env"
   cat > "$T/stub/claude" <<'STUB'
@@ -118,6 +121,19 @@ if [ "$1 $2" = "bot list" ]; then
   sep=""; for b in $STUB_BOTS; do printf '%s{"name":"%s"}' "$sep" "$b"; sep=","; done
   printf ']}}\n'; exit 0
 fi
+if [ "$1 $2" = "repo list" ]; then
+  printf '{"ok":true,"result":{"repos":['
+  sep=""; if [ -f "$STUB_ORCA_STATE/repos" ]; then while IFS= read -r r; do printf '%s{"path":"%s"}' "$sep" "$r"; sep=","; done < "$STUB_ORCA_STATE/repos"; fi
+  printf ']}}\n'; exit 0
+fi
+if [ "$1 $2" = "repo add" ]; then
+  [ -n "$STUB_FAIL_REPO_ADD" ] && { echo "could not add"; exit 1; }
+  echo "$4" >> "$STUB_ORCA_STATE/repos"; exit 0
+fi
+if [ "$1 $2" = "bot set" ]; then
+  [ -n "$STUB_FAIL_BOT_SET" ] && { echo "could not set"; exit 1; }
+  exit 0
+fi
 if [ "$1 $2" = "bot tools" ]; then
   case "$3" in
     add)
@@ -147,10 +163,10 @@ run_install() {
     STUB_FAIL_INSTALL="${STUB_FAIL_INSTALL:-}" STUB_FAIL_MARKETPLACE="${STUB_FAIL_MARKETPLACE:-}" \
     STUB_FAIL_UPDATE="${STUB_FAIL_UPDATE:-}" STUB_NEW_VERSION="${STUB_NEW_VERSION:-}" \
     ORCA_CLI_COMMAND="${TEST_ORCA:-$T/stub/orca}" STUB_ORCA_LOG="$T/orca-calls" STUB_ORCA_STATE="$T/orca-state" \
-    STUB_BOTS="${STUB_BOTS-Planner Coder Reviewer Designer}" STUB_FAIL_ORCA_ADD="${STUB_FAIL_ORCA_ADD:-}" STUB_ORCA_DOWN="${STUB_ORCA_DOWN:-}" \
+    STUB_BOTS="${STUB_BOTS-Planner Coder Reviewer Designer}" STUB_FAIL_ORCA_ADD="${STUB_FAIL_ORCA_ADD:-}" STUB_ORCA_DOWN="${STUB_ORCA_DOWN:-}" STUB_FAIL_REPO_ADD="${STUB_FAIL_REPO_ADD:-}" STUB_FAIL_BOT_SET="${STUB_FAIL_BOT_SET:-}" \
     STUB_FAIL_CLONE="${STUB_FAIL_CLONE:-}" STUB_FAIL_FETCH="${STUB_FAIL_FETCH:-}" \
     STUB_GIT_SHA="${STUB_GIT_SHA:-abc1234}" STUB_GIT_NEW="${STUB_GIT_NEW:-}" STUB_NODE_VERSION="${STUB_NODE_VERSION:-v22.1.0}" \
-    "$T/repo/scripts/install.sh" 2>&1)"
+    "${REPO_DIR:-$T/repo}/scripts/install.sh" "$@" 2>&1)"
   RC=$?
 }
 
@@ -509,7 +525,7 @@ expect "registers Chrome DevTools for the Reviewer" "orca: $(orca_calls)" \
   orca_has "orca bot tools add $chrome --name chrome-devtools --bot Reviewer"
 expect "says so" "out: $OUT" out_has "registered chrome-devtools for Reviewer"
 expect "the Reviewer now has it" "orca: $(orca_calls)" own_has Reviewer "chrome-devtools	$chrome"
-expect "registers nothing for the other bots" "orca: $(orca_calls)" orca_lacks "--bot Planner"
+expect "registers nothing for the other bots" "orca: $(orca_calls)" orca_lacks "tools --bot Planner"
 expect "skips Stitch for the Designer without a key, and says why" "out: $OUT" \
   out_has "skipped stitch for Designer: it needs STITCH_API_KEY"
 expect "does not add Stitch without a key" "orca: $(orca_calls)" orca_lacks "mcp-remote"
@@ -534,7 +550,7 @@ cache_all
 STUB_BOTS="Planner Coder" run_install
 expect "skips a bot that does not exist and registers nothing" "orca: $(orca_calls)" orca_lacks "tools add"
 expect "says which bots to create and to run install.sh again" "out: $OUT" \
-  out_has "bots not created in Orca yet: Reviewer, Designer. Create them, then run ./scripts/install.sh again"
+  out_has "bots not created in Orca yet: Designer, Reviewer. Create them, then run ./scripts/install.sh again"
 expect "still succeeds" "exit $RC: $OUT" rc_is_zero
 rm -rf "$T"
 
@@ -595,6 +611,85 @@ perl -0pi -e 's/BOT_MCP_SERVERS=""\n.*?\n"\n/BOT_MCP_SERVERS=""\n/s' "$T/repo/co
 run_install
 expect "with no MCP servers configured it touches nothing in Orca" "orca: $(orca_calls)" orca_lacks "bot tools"
 expect "and still exits 0" "exit $RC: $OUT" rc_is_zero
+rm -rf "$T"
+
+# 18. Orca setup: skill folders as projects, each bot's model, and which prompts changed.
+new_sandbox
+cache_all
+STUB_BOTS="Planner Coder Reviewer" run_install
+for f in mattpocock-skills agent-skills demolab modern-web-guidance stitch-skills; do
+  expect "adds the $f folder as a project" "orca: $(orca_calls)" orca_has "orca repo add --path $T/home/orca-skills/$f --kind folder"
+done
+expect "never adds the parent folder" "orca: $(orca_calls)" orca_lacks "repo add --path $T/home/orca-skills --kind"
+expect "sets the Planner's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Planner --model claude-opus-5-5"
+expect "sets the Coder's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Coder --model claude-sonnet-5-5"
+expect "says a prompt changed and which file to paste" "out: $OUT" out_has "Planner's prompt changed: paste out/planner/SOUL.md into Planner"
+expect "a first run does not point to a kept prompt that was never confirmed" "out: $OUT" not_out_has "last confirmed"
+expect "lists the prompts to paste" "out: $OUT" out_has "prompts to paste: Coder, Planner, Reviewer"
+expect "says how to confirm" "out: $OUT" out_has "run ./scripts/install.sh --prompts-pasted"
+ST="$T/home/.local/state/orca-software-factory/prompts"
+expect "writes the prompts to paste to a log" "log" grep -q "planner: paste .*out/planner/SOUL.md into Planner" "$ST/prompts-to-paste.log"
+expect "does not keep the prompt before it is confirmed" "state" not_exists "$ST/planner.md"
+STUB_BOTS="Planner Coder Reviewer" run_install
+expect "a re-run names the prompts again until they are confirmed" "out: $OUT" out_has "Planner's prompt changed"
+expect "a re-run adds no project again" "out: $OUT" out_has "project agent-skills is already added"
+expect "the log has each prompt once" "log" test "$(grep -c '^planner:' "$ST/prompts-to-paste.log")" = 1
+STUB_BOTS="Planner Coder Reviewer" run_install --prompts-pasted
+expect "confirming exits 0" "exit $RC: $OUT" rc_is_zero
+expect "confirming says what it recorded" "out: $OUT" out_has "recorded 3 prompt(s) as pasted"
+expect "confirming keeps the pasted prompt" "state" exists "$ST/planner.md"
+expect "confirming clears the log" "state" not_exists "$ST/prompts-to-paste.log"
+STUB_BOTS="Planner Coder Reviewer" run_install
+expect "after confirming, the prompt is unchanged" "out: $OUT" out_has "Planner's prompt is unchanged"
+expect "after confirming, no prompts are listed" "out: $OUT" not_out_has "prompts to paste"
+run_install --prompts-pasted
+expect "confirming with nothing waiting says so" "out: $OUT" out_has "no prompts are waiting"
+echo "a changed line" >> "$T/repo/bots/planner/SOUL.md"
+STUB_BOTS="Planner Coder Reviewer" run_install
+expect "a changed prompt is reported" "out: $OUT" out_has "Planner's prompt changed"
+expect "and points to the confirmed prompt" "out: $OUT" out_has "the one you last confirmed is kept in"
+expect "the other prompts stay unchanged" "out: $OUT" out_has "Coder's prompt is unchanged"
+run_install --prompts-pasted
+expect "confirming a change keeps the previous prompt" "state" exists "$ST/planner.md.previous"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+mv "$T/repo" "$T/re\\nal"   # a checkout path with a backslash and an "n": it must reach the log unchanged
+REPO_DIR="$T/re\\nal" STUB_BOTS="Planner" run_install
+expect "a backslash in the checkout path reaches the log unchanged" "log" grep -qF "paste $T/re\\nal/out/planner/SOUL.md into Planner" "$T/home/.local/state/orca-software-factory/prompts/prompts-to-paste.log"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+sed -i.bak 's/^GITHUB_REVIEWER_ACCOUNT=.*/GITHUB_REVIEWER_ACCOUNT=/' "$T/repo/config.env"
+STUB_BOTS="Planner Coder Reviewer" run_install
+expect "a failed render says why" "out: $OUT" out_has "Its last line: render-souls: set GITHUB_REVIEWER_ACCOUNT in config.env"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+STUB_BOTS="Planner" run_install
+expect "sets the model only of bots that exist" "orca: $(orca_calls)" orca_lacks "bot set --bot Coder"
+expect "names the missing bots" "out: $OUT" out_has "bots not created in Orca yet: Coder, Designer, Reviewer."
+expect "names them in one line only" "count $(grep -c "bots not created in Orca yet" <<< "$OUT")" test "$(grep -c "bots not created in Orca yet" <<< "$OUT")" = 1
+expect "still succeeds" "exit $RC: $OUT" rc_is_zero
+rm -rf "$T"
+
+new_sandbox
+cache_all
+STUB_FAIL_BOT_SET=1 STUB_FAIL_REPO_ADD=1 run_install
+expect "a failed model change only warns, with the command" "out: $OUT" out_has "by hand: orca bot set --bot Coder --model claude-sonnet-5-5"
+expect "a failed project add only warns, with the command" "out: $OUT" out_has "by hand: orca repo add --path $T/home/orca-skills/agent-skills"
+expect "still succeeds" "exit $RC: $OUT" rc_is_zero
+rm -rf "$T"
+
+new_sandbox
+cache_all
+TEST_ORCA="$T/stub/no-such-orca" run_install
+expect "without the Orca command line it warns and lists the manual steps" "out: $OUT" out_has "so Orca was not set up. By hand:"
+expect "the rest of the install still ran" "out: $OUT" exists "$T/home/orca-skills/agent-skills"
+expect "and succeeds" "exit $RC: $OUT" rc_is_zero
 rm -rf "$T"
 
 # 17. The tests above never reach the real Orca.
