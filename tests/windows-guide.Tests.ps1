@@ -133,8 +133,6 @@ Test-Case 'the CHANGELOG notes Windows support' {
   Assert-Match $changelog 'Windows support' 'entry'
 }
 
-Complete-Tests
-
 Test-Case 'every bot folder is in the README and the guide, with its prompt and settings' {
   foreach ($dir in Get-ChildItem -LiteralPath (Join-Path $repo 'bots') -Directory) {
     Assert-True (Test-Path -LiteralPath (Join-Path $dir.FullName 'SOUL.md')) "$($dir.Name) has no SOUL.md"
@@ -161,3 +159,5 @@ Test-Case 'the Designer prompt has the required steps' {
     Assert-True ($soul.Contains($needle)) "the Designer prompt lacks: $needle"
   }
 }
+
+Complete-Tests
