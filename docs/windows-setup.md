@@ -203,7 +203,7 @@ Follow [README step 5](../README.md#5-create-the-bots-in-orca) for the three bot
   Remove-Item Env:STITCH_API_KEY
   ```
 
-  Check a bot's servers with `orca bot tools --bot Reviewer`. To change one, remove it first with `orca bot tools rm chrome-devtools --bot Reviewer`, then add it again.
+  Check a bot's servers by name with `(orca bot tools --bot Reviewer --json | ConvertFrom-Json).result.own.name`. Don't run `orca bot tools --bot Designer` on its own: it prints each server's full command, and the Designer's contains your Stitch key in plain text. To change one, remove it first with `orca bot tools rm chrome-devtools --bot Reviewer`, then add it again.
 
 Then add each project, as in [README step 6](../README.md#6-add-each-project). The Windows difference is the repo's **Setup Script**. In Orca, set it to:
 
