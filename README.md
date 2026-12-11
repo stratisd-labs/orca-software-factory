@@ -127,7 +127,7 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 | Bot | Should report as usable |
 | --- | --- |
 | `Planner` | `grilling`, `domain-modeling`, `codebase-design`, `prototype` |
-| `Designer` | `frontend-design`, `modern-web-guidance`, and Stitch's design skills (for example `design-md`) |
+| `Designer` | `gemini-frontend-design`, `modern-web-guidance`, and Stitch's design skills (for example `extract-design-md`, `generate-design`) |
 | `Coder` | `tdd`, `diagnosing-bugs`, `codebase-design`, `pr`, `frontend-ui-engineering`, `source-driven-development` |
 | `Reviewer` | `code-review`, `security-and-hardening`, `accessibility-engineering` |
 

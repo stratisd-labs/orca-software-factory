@@ -189,7 +189,7 @@ Follow [README step 5](../README.md#5-create-the-bots-in-orca) for the four bots
   | `Coder` | `mattpocock-skills` and `agent-skills` |
   | `Reviewer` | `mattpocock-skills` and `agent-skills` |
 
-- **Check:** in each bot's chat ask `List the skills you can use.` and compare with [the README's table](../README.md#5-create-the-bots-in-orca) (the Designer should report `frontend-design`, `modern-web-guidance` and Stitch's design skills). Skills that only start when you type their slash command (`to-spec`, `to-tickets`, `grill-with-docs`, `grill-me` for the Planner; `implement`, `implement-spec` for the Coder) show as linked but not startable. That is expected.
+- **Check:** in each bot's chat ask `List the skills you can use.` and compare with [the README's table](../README.md#5-create-the-bots-in-orca) (the Designer should report `gemini-frontend-design`, `modern-web-guidance` and Stitch's design skills (for example `extract-design-md`)). Skills that only start when you type their slash command (`to-spec`, `to-tickets`, `grill-with-docs`, `grill-me` for the Planner; `implement`, `implement-spec` for the Coder) show as linked but not startable. That is expected.
 
 Then add each project, as in [README step 6](../README.md#6-add-each-project). The Windows difference is the repo's **Setup Script**. In Orca, set it to:
 
