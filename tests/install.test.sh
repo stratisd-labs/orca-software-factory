@@ -166,7 +166,7 @@ run_install() {
     STUB_BOTS="${STUB_BOTS-Planner Coder Reviewer Designer}" STUB_FAIL_ORCA_ADD="${STUB_FAIL_ORCA_ADD:-}" STUB_ORCA_DOWN="${STUB_ORCA_DOWN:-}" STUB_FAIL_REPO_ADD="${STUB_FAIL_REPO_ADD:-}" STUB_FAIL_BOT_SET="${STUB_FAIL_BOT_SET:-}" \
     STUB_FAIL_CLONE="${STUB_FAIL_CLONE:-}" STUB_FAIL_FETCH="${STUB_FAIL_FETCH:-}" \
     STUB_GIT_SHA="${STUB_GIT_SHA:-abc1234}" STUB_GIT_NEW="${STUB_GIT_NEW:-}" STUB_NODE_VERSION="${STUB_NODE_VERSION:-v22.1.0}" \
-    "$T/repo/scripts/install.sh" "$@" 2>&1)"
+    "${REPO_DIR:-$T/repo}/scripts/install.sh" "$@" 2>&1)"
   RC=$?
 }
 
@@ -651,6 +651,13 @@ expect "and points to the confirmed prompt" "out: $OUT" out_has "the one you las
 expect "the other prompts stay unchanged" "out: $OUT" out_has "Coder's prompt is unchanged"
 run_install --prompts-pasted
 expect "confirming a change keeps the previous prompt" "state" exists "$ST/planner.md.previous"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+mv "$T/repo" "$T/re\\nal"   # a checkout path with a backslash and an "n": it must reach the log unchanged
+REPO_DIR="$T/re\\nal" STUB_BOTS="Planner" run_install
+expect "a backslash in the checkout path reaches the log unchanged" "log" grep -qF "paste $T/re\\nal/out/planner/SOUL.md into Planner" "$T/home/.local/state/orca-software-factory/prompts/prompts-to-paste.log"
 rm -rf "$T"
 
 new_sandbox

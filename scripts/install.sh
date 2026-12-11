@@ -455,7 +455,7 @@ orca_setup() {
       else
         if [[ -f "$kept" ]]; then prev_note=" (the one you last confirmed is kept in $kept)"; fi
         changed="$changed $bot"
-        pending="$pending$src: paste $root/out/$src/SOUL.md into $bot in Orca\n"
+        pending="$pending$src: paste $root/out/$src/SOUL.md into $bot in Orca"$'\n'
         say "$bot's prompt changed: paste out/$src/SOUL.md into $bot in Orca$prev_note"
       fi
     fi
@@ -464,7 +464,7 @@ orca_setup() {
   if (( rendered )); then
     if [[ -n "$changed" ]]; then
       mkdir -p "$state"
-      printf '%b' "$pending" > "$state/prompts-to-paste.log"
+      printf '%s' "$pending" > "$state/prompts-to-paste.log"
       changed="${changed# }"
       say "prompts to paste: ${changed// /, }. Every run names them until you confirm: after pasting, run ./scripts/install.sh --prompts-pasted (the list is also in $state/prompts-to-paste.log)"
     else
