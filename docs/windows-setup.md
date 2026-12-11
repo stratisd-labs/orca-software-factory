@@ -15,6 +15,9 @@ Everything below uses the Windows PowerShell that comes with Windows (5.1). Powe
 | [GitHub CLI](https://cli.github.com), signed in to every account the bots act as | `gh auth status` | cli.github.com |
 | [Git for Windows](https://git-scm.com/download/win), with **Git Bash** (it is part of the installer) | `git --version` and `& 'C:\Program Files\Git\bin\bash.exe' --version` (a bare `bash` can be WSL's) | git-scm.com |
 | Windows PowerShell 5.1 | `$PSVersionTable.PSVersion` | Already part of Windows |
+| [Node.js](https://nodejs.org) 22 or newer (only for the Designer bot) | `node --version` | nodejs.org |
+
+Node.js runs the Designer's commands (Modern Web Guidance and the `DESIGN.md` lint). Nothing in steps 1 to 6 needs it, so you can add it later.
 
 The agents need Git Bash because Claude Code on Windows runs its commands through bash, and the projects' `scripts/check.sh` is a bash script that the Coder and Reviewer run before every hand-off. Without it they can't run the checks.
 
@@ -40,9 +43,15 @@ Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue
 claude plugin install mattpocock-skills@claude-plugins-official --scope user
 claude plugin marketplace add addyosmani/agent-skills
 claude plugin install agent-skills@addy-agent-skills --scope user
+claude plugin marketplace add google-gemini/demolab
+claude plugin install demolab@demolab --scope user
+claude plugin marketplace add GoogleChrome/modern-web-guidance
+claude plugin install modern-web-guidance@googlechrome --scope user
 ```
 
-The first plugin's marketplace is built in. The second needs its marketplace added first, which is the middle command. If a command says a marketplace or plugin is already added or installed, that is fine: go on to the next one.
+The first plugin's marketplace is built in. The others need their marketplace added first, which is the `marketplace add` line before each. The last two plugins (Google's demolab and Modern Web Guidance) are the Designer's. If a command says a marketplace or plugin is already added or installed, that is fine: go on to the next one.
+
+Stitch's design skills (also the Designer's) are not a Claude Code plugin. Step 4 downloads them with `git`, so there is nothing to install here for them.
 
 At user scope the plugins stay enabled in all your own Claude Code sessions too, not just the bots'. The macOS `install.sh` does the same.
 
@@ -53,7 +62,7 @@ claude plugin list
 Get-ChildItem $HOME\.claude\plugins\cache
 ```
 
-`claude plugin list` shows both plugins, and the cache folder has a folder per marketplace (`claude-plugins-official` and `addy-agent-skills`) with the plugin in it. If a command fails with a timeout on port 22, see [Troubleshooting](troubleshooting.md#windows): the download went over SSH.
+`claude plugin list` shows all four plugins, and the cache folder has a folder per marketplace (`claude-plugins-official`, `addy-agent-skills`, `demolab` and `googlechrome`) with the plugin in it. If a command fails with a timeout on port 22, see [Troubleshooting](troubleshooting.md#windows): the download went over SSH.
 
 ## 3. Put the scripts in your bin folder
 
@@ -65,22 +74,27 @@ Copy-Item $HOME\orca-software-factory\scripts\orca-worktree-setup.ps1 $HOME\bin\
 
 Projects and Task Scheduler call the scripts from `%USERPROFILE%\bin` (`C:\Users\<you>\bin`), so they keep working if you later delete the clone.
 
-## 4. Run the skill mirror once for each plugin
+## 4. Run the skill mirror once for each plugin, and once for Stitch's skills
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin mattpocock-skills -Marketplace claude-plugins-official
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin agent-skills -Marketplace addy-agent-skills
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin demolab -Marketplace demolab
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin modern-web-guidance -Marketplace googlechrome
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin stitch-skills -GitSource https://github.com/google-labs-code/stitch-skills
 ```
+
+The last command is Stitch's design skills. They are published as a public git repository, not as a Claude Code plugin, so the script keeps a shallow `git` clone in `%USERPROFILE%\.cache\orca-skill-sync\stitch-skills`, updates it on every run, and mirrors the skills of its newest commit (the commit id is the version). If an update fails, it keeps the clone it has. It needs `git` only, and no Stitch account or key.
 
 Each prints a line like `orca-skill-sync: 14 skills from mattpocock-skills 1.2.0 -> C:\Users\<you>\orca-skills\mattpocock-skills\.claude\skills`.
 
 Orca bots don't load Claude Code plugins, so the script copies the newest installed version's skills, flattened, into `%USERPROFILE%\orca-skills\<plugin>\.claude\skills`. That folder is what you add to Orca as a project in step 7 and link to the bots in step 8.
 
-If it says `no installed versions under ...`, the plugin isn't installed on this machine yet. Go back to step 2.
+If it says `no installed versions under ...`, the plugin isn't installed on this machine yet. Go back to step 2. If the Stitch command says `could not download ...`, check your network and that `git --version` works, then run it again.
 
 ## 5. Repeat the mirror every hour with Task Scheduler
 
-The mirror runs once each time you start it. Task Scheduler starts it every hour. It only copies the version of each plugin that is already installed; it never downloads a new one. New versions arrive when you follow the [Updating](#updating) steps. Make **one task per plugin**, so two tasks.
+The mirror runs once each time you start it. Task Scheduler starts it every hour. It only copies the version of each plugin that is already installed; it never downloads a new one. New versions arrive when you follow the [Updating](#updating) steps. Make **one task per mirror**, so five tasks: the four plugins and Stitch's skills.
 
 First get your home folder, since Task Scheduler is simplest with full paths:
 
@@ -108,10 +122,14 @@ Below, `C:\Users\<you>` stands for that.
      ```
    - **OK**.
 6. **Settings** tab: tick **Run task as soon as possible after a scheduled start is missed**, then **OK** to save.
-7. Do it again for the second plugin. Name: `orca-skill-sync agent-skills`. Arguments:
-   ```text
-   -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<you>\bin\orca-skill-sync.ps1" -Plugin agent-skills -Marketplace addy-agent-skills
-   ```
+7. Do it again for each of the other four. Only the name and the arguments change:
+
+   | Task name | Arguments after `-File "C:\Users\<you>\bin\orca-skill-sync.ps1"` |
+   | --- | --- |
+   | `orca-skill-sync agent-skills` | `-Plugin agent-skills -Marketplace addy-agent-skills` |
+   | `orca-skill-sync demolab` | `-Plugin demolab -Marketplace demolab` |
+   | `orca-skill-sync modern-web-guidance` | `-Plugin modern-web-guidance -Marketplace googlechrome` |
+   | `orca-skill-sync stitch-skills` | `-Plugin stitch-skills -GitSource https://github.com/google-labs-code/stitch-skills` |
 
 **Confirm it ran.** Right-click a task and choose **Run**, then check it:
 
@@ -119,7 +137,7 @@ Below, `C:\Users\<you>` stands for that.
 Get-ScheduledTaskInfo -TaskName 'orca-skill-sync mattpocock-skills' | Format-List LastRunTime, LastTaskResult
 ```
 
-`LastTaskResult : 0` and a `LastRunTime` of just now means it worked. The mirror's `.plugin-version` file in `%USERPROFILE%\orca-skills\<plugin>` also gets a new modified time on every run. Anything other than `0` is in [Troubleshooting](troubleshooting.md#windows).
+`LastTaskResult : 0` and a `LastRunTime` of just now means it worked. Check the other four the same way. The mirror's `.plugin-version` file in `%USERPROFILE%\orca-skills\<plugin>` also gets a new modified time on every run. Anything other than `0` is in [Troubleshooting](troubleshooting.md#windows).
 
 ## 6. Fill in the prompts by hand
 
@@ -199,6 +217,8 @@ Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue
 claude plugin marketplace update
 claude plugin update mattpocock-skills@claude-plugins-official --scope user
 claude plugin update agent-skills@addy-agent-skills --scope user
+claude plugin update demolab@demolab --scope user
+claude plugin update modern-web-guidance@googlechrome --scope user
 ```
 
 Then mirror the new versions right away, instead of waiting for the next hourly run:
@@ -206,9 +226,12 @@ Then mirror the new versions right away, instead of waiting for the next hourly 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin mattpocock-skills -Marketplace claude-plugins-official
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin agent-skills -Marketplace addy-agent-skills
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin demolab -Marketplace demolab
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin modern-web-guidance -Marketplace googlechrome
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-sync.ps1 -Plugin stitch-skills -GitSource https://github.com/google-labs-code/stitch-skills
 ```
 
-Each prints the version it mirrored. If you remove a plugin you no longer want, delete its scheduled task as in [Uninstalling](#uninstalling); its mirrored folder and the plugin itself stay until you remove them.
+Each prints the version it mirrored. The last one fetches Stitch's newest skills; it is not a plugin, so there is no `claude plugin update` for it. If you remove a plugin you no longer want, delete its scheduled task as in [Uninstalling](#uninstalling); its mirrored folder and the plugin itself stay until you remove them.
 
 ## Uninstalling
 
@@ -217,19 +240,22 @@ First, in Orca, unlink the skill projects (`mattpocock-skills` and `agent-skills
 ```powershell
 Unregister-ScheduledTask -TaskName 'orca-skill-sync mattpocock-skills' -Confirm:$false
 Unregister-ScheduledTask -TaskName 'orca-skill-sync agent-skills' -Confirm:$false
+Unregister-ScheduledTask -TaskName 'orca-skill-sync demolab' -Confirm:$false
+Unregister-ScheduledTask -TaskName 'orca-skill-sync modern-web-guidance' -Confirm:$false
+Unregister-ScheduledTask -TaskName 'orca-skill-sync stitch-skills' -Confirm:$false
 Remove-Item $HOME\bin\orca-skill-sync.ps1, $HOME\bin\orca-worktree-setup.ps1
 ```
 
-The mirrored skills in `%USERPROFILE%\orca-skills` stay until you delete them. Clear each repo's Setup Script in Orca if you remove the worktree script.
+The mirrored skills in `%USERPROFILE%\orca-skills` and the download of Stitch's skills in `%USERPROFILE%\.cache\orca-skill-sync` stay until you delete them. Clear each repo's Setup Script in Orca if you remove the worktree script.
 
 ## First-user checklist
 
 You are the first person to follow this on real Windows. Tick each one, and open an issue on the factory repo for any that fail.
 
-- [ ] **Plugin cache found.** After step 2, `claude plugin list` shows both plugins and `Get-ChildItem $HOME\.claude\plugins\cache` lists `claude-plugins-official` and `addy-agent-skills`, each with the plugin folder in it.
-- [ ] **Mirror produced.** After step 4, `Get-ChildItem $HOME\orca-skills\mattpocock-skills\.claude\skills` lists skill folders, and `Get-Content $HOME\orca-skills\mattpocock-skills\.plugin-version` prints a version. Same for `agent-skills`.
+- [ ] **Plugin cache found.** After step 2, `claude plugin list` shows all four plugins and `Get-ChildItem $HOME\.claude\plugins\cache` lists `claude-plugins-official`, `addy-agent-skills`, `demolab` and `googlechrome`, each with the plugin folder in it.
+- [ ] **Mirror produced.** After step 4, `Get-ChildItem $HOME\orca-skills\mattpocock-skills\.claude\skills` lists skill folders, and `Get-Content $HOME\orca-skills\mattpocock-skills\.plugin-version` prints a version. Same for the other three plugins, and for `stitch-skills`, whose `.plugin-version` is a short commit id.
 - [ ] **Scripts run on Windows PowerShell 5.1, not just 7.** Step 4 ran with `powershell.exe`, which is 5.1, without errors.
-- [ ] **Scheduled task ran.** After step 5, `LastTaskResult` is `0` for both tasks, and still `0` after the next full hour.
+- [ ] **Scheduled task ran.** After step 5, `LastTaskResult` is `0` for all five tasks, and still `0` after the next full hour.
 - [ ] **Skill folders added as projects.** After step 7, both `mattpocock-skills` and `agent-skills` appear in Orca's project list, each with skills under `.claude\skills`.
 - [ ] **Skill projects linked to each bot.** After step 8, the Planner has `mattpocock-skills` only, and the Coder and Reviewer have both.
 - [ ] **Bots list their skills.** Each bot answers the `List the skills you can use.` check in step 8 correctly.

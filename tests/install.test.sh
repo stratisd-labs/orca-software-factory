@@ -7,6 +7,7 @@ set -uo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 passes=0
 failures=0
+REAL_GIT="$(command -v git)"
 
 pass() { passes=$((passes + 1)); echo "  ok    $1"; }
 fail() { failures=$((failures + 1)); echo "  FAIL  $1"; echo "        $2"; }
@@ -20,6 +21,8 @@ expect() {
 
 # Helpers for expect.
 out_has() { grep -q -- "$1" <<< "$OUT"; }
+# not_in_files <text> <file...>: passes when none of the files contains the text.
+not_in_files() { local text="$1"; shift; ! grep -qF -- "$text" "$@" 2>/dev/null; }
 not_out_has() { ! out_has "$1"; }
 call_has() { grep -qxF -- "$1" "$T/calls"; }
 call_lacks() { ! grep -qF -- "$1" "$T/calls"; }
@@ -70,21 +73,61 @@ fi
 exit 0
 STUB
   printf '#!/bin/sh\nexit 0\n' > "$T/stub/launchctl"
-  chmod +x "$T/stub/claude" "$T/stub/launchctl"
+  # node: prints $STUB_NODE_VERSION (default v22.1.0). Remove the file to simulate no Node.js.
+  # shellcheck disable=SC2016  # the $ must reach the stub unexpanded
+  printf '#!/bin/sh\necho "${STUB_NODE_VERSION:-v22.1.0}"\n' > "$T/stub/node"
+  # git: clone/fetch/reset/rev-parse --short act on a pretend Stitch repo, so the tests never touch
+  # the network; everything else (git init, ...) goes to the real git.
+  #   STUB_FAIL_CLONE / STUB_FAIL_FETCH make that step fail; STUB_GIT_SHA is the commit it reports;
+  #   STUB_GIT_NEW names a skill the next fetch adds.
+  cat > "$T/stub/git" <<GITSTUB
+#!/bin/sh
+echo "git \$*" >> "\$STUB_LOG"
+case "\$*" in
+  "clone "*)
+    [ -n "\$STUB_FAIL_CLONE" ] && exit 1
+    for last; do :; done
+    mkdir -p "\$last/.git" "\$last/plugins/stitch-design/skills/design-md" "\$last/plugins/stitch-design/skills/extract-design-md" "\$last/.agents/skills/hidden"
+    echo "design-md" > "\$last/plugins/stitch-design/skills/design-md/SKILL.md"
+    echo "extract" > "\$last/plugins/stitch-design/skills/extract-design-md/SKILL.md"
+    echo "must not be mirrored" > "\$last/.agents/skills/hidden/SKILL.md"
+    exit 0 ;;
+  "-C "*" fetch "*)
+    [ -n "\$STUB_FAIL_FETCH" ] && exit 1
+    if [ -n "\$STUB_GIT_NEW" ]; then
+      mkdir -p "\$2/plugins/stitch-design/skills/\$STUB_GIT_NEW"
+      echo "new" > "\$2/plugins/stitch-design/skills/\$STUB_GIT_NEW/SKILL.md"
+    fi
+    exit 0 ;;
+  "-C "*" reset "*) exit 0 ;;
+  "-C "*" rev-parse --short HEAD") echo "\${STUB_GIT_SHA:-abc1234}"; exit 0 ;;
+esac
+exec $REAL_GIT "\$@"
+GITSTUB
+  chmod +x "$T/stub/claude" "$T/stub/launchctl" "$T/stub/node" "$T/stub/git"
 }
 
 # run_install: runs the sandboxed install.sh; sets OUT and RC.
 run_install() {
   # The ambient CLAUDE_CONFIG_DIR (an Orca terminal sets one) must not leak in; a test sets CCD to simulate it.
   OUT="$(env -u CLAUDE_CONFIG_DIR ${CCD:+CLAUDE_CONFIG_DIR="$CCD"} \
-    HOME="$T/home" PATH="$T/stub:$PATH" STUB_LOG="$T/calls" STUB_ENV_LOG="$T/env" \
+    HOME="$T/home" PATH="$T/stub:${TEST_PATH:-$PATH}" STUB_LOG="$T/calls" STUB_ENV_LOG="$T/env" \
     STUB_FAIL_INSTALL="${STUB_FAIL_INSTALL:-}" STUB_FAIL_MARKETPLACE="${STUB_FAIL_MARKETPLACE:-}" \
     STUB_FAIL_UPDATE="${STUB_FAIL_UPDATE:-}" STUB_NEW_VERSION="${STUB_NEW_VERSION:-}" \
+    STUB_FAIL_CLONE="${STUB_FAIL_CLONE:-}" STUB_FAIL_FETCH="${STUB_FAIL_FETCH:-}" \
+    STUB_GIT_SHA="${STUB_GIT_SHA:-abc1234}" STUB_GIT_NEW="${STUB_GIT_NEW:-}" STUB_NODE_VERSION="${STUB_NODE_VERSION:-v22.1.0}" \
     "$T/repo/scripts/install.sh" 2>&1)"
   RC=$?
 }
 
 cache() { mkdir -p "$T/home/.claude/plugins/cache/$1/$2/1.0.0"; }
+# Every plugin in the example config is installed already.
+cache_all() {
+  cache claude-plugins-official mattpocock-skills
+  cache addy-agent-skills agent-skills
+  cache demolab demolab
+  cache googlechrome modern-web-guidance
+}
 calls() { cat "$T/calls"; }
 env_calls() { cat "$T/env"; }
 env_lines() { grep -c '^env ' "$T/env"; }
@@ -106,8 +149,7 @@ rm -rf "$T"
 
 # 2. Nothing missing: no claude plugin calls at all.
 new_sandbox
-cache claude-plugins-official mattpocock-skills
-cache addy-agent-skills agent-skills
+cache_all
 run_install
 expect "exits 0 when nothing is missing" "exit $RC: $OUT" rc_is_zero
 expect "installs nothing and adds no marketplace when nothing is missing" "calls: $(calls)" call_lacks 'plugin install'
@@ -116,7 +158,8 @@ rm -rf "$T"
 
 # 3. A plugin from a built-in marketplace needs no marketplace add.
 new_sandbox
-cache addy-agent-skills agent-skills
+cache_all
+rm -rf "$T/home/.claude/plugins/cache/claude-plugins-official"
 run_install
 expect "installs a built-in marketplace's plugin" "calls: $(calls)" \
   call_has 'claude plugin install mattpocock-skills@claude-plugins-official --scope user'
@@ -268,6 +311,138 @@ OUT="$(HOME="$T/home" PATH="$T/stub:/usr/bin:/bin:/usr/sbin:/sbin" "$T/repo/scri
 expect "--uninstall works as before" "exit $RC: $OUT" rc_is_zero
 expect "--uninstall reports the jobs stopped" "out: $OUT" out_has "sync jobs stopped"
 expect "--uninstall makes no claude calls" "calls: $(calls)" is_empty_file "$T/calls"
+rm -rf "$T"
+
+# 8. The Designer's skills: demolab and Modern Web Guidance plugins, and Stitch's from git.
+new_sandbox
+cache claude-plugins-official mattpocock-skills
+cache addy-agent-skills agent-skills
+run_install
+expect "adds the demolab marketplace" "calls: $(calls)" call_has 'claude plugin marketplace add google-gemini/demolab'
+expect "adds the Modern Web Guidance marketplace" "calls: $(calls)" call_has 'claude plugin marketplace add GoogleChrome/modern-web-guidance'
+expect "installs demolab at user scope" "calls: $(calls)" call_has 'claude plugin install demolab@demolab --scope user'
+expect "installs Modern Web Guidance at user scope" "calls: $(calls)" call_has 'claude plugin install modern-web-guidance@googlechrome --scope user'
+expect "mirrors demolab" "out: $OUT" exists "$T/home/orca-skills/demolab/.plugin-version"
+expect "mirrors Modern Web Guidance" "out: $OUT" exists "$T/home/orca-skills/modern-web-guidance/.plugin-version"
+expect "starts a sync job for each of them" "out: $OUT" exists "$T/home/Library/LaunchAgents/com.$me.orca-skill-sync.demolab.plist"
+expect "lists the new skill folders to link in Orca" "out: $OUT" out_has "$T/home/orca-skills/modern-web-guidance"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+STUB_NEW_VERSION="modern-web-guidance=1.0.5" run_install
+expect "updates Modern Web Guidance like the other plugins" "out: $OUT" out_has "updated modern-web-guidance@googlechrome from 1.0.0 to 1.0.5"
+expect "mirrors its new version in the same run" "out: $OUT" \
+  grep -qx 1.0.5 "$T/home/orca-skills/modern-web-guidance/.plugin-version"
+rm -rf "$T"
+
+# 9. Stitch's skills: a git source, mirrored like a plugin.
+new_sandbox
+cache_all
+run_install
+skills="$T/home/orca-skills/stitch-skills/.claude/skills"
+expect "downloads the Stitch repository over https, shallow" "calls: $(calls)" \
+  grep -qF "git clone -q --depth 1 https://github.com/google-labs-code/stitch-skills" "$T/calls"
+expect "mirrors the Stitch skills into a folder Orca can link" "out: $OUT" exists "$skills/design-md/SKILL.md"
+expect "flattens skills from every plugin folder" "out: $OUT" exists "$skills/extract-design-md/SKILL.md"
+expect "does not mirror skills from hidden folders" "out: $OUT" absent "$skills/hidden"
+expect "records the commit as the version" "out: $OUT" grep -qx abc1234 "$T/home/orca-skills/stitch-skills/.plugin-version"
+expect "says what it mirrored" "out: $OUT" out_has "skills from stitch-skills abc1234"
+expect "starts an hourly job for it" "out: $OUT" exists "$T/home/Library/LaunchAgents/com.$me.orca-skill-sync.stitch-skills.plist"
+expect "the job carries the git source" "out: $OUT" grep -qF "https://github.com/google-labs-code/stitch-skills" "$T/home/Library/LaunchAgents/com.$me.orca-skill-sync.stitch-skills.plist"
+expect "lists the Stitch folder to link in Orca" "out: $OUT" out_has "$T/home/orca-skills/stitch-skills"
+expect "does not stop the Stitch job as a leftover" "out: $OUT" not_out_has "stopped the sync job of stitch-skills"
+# Re-run: it updates the clone and mirrors the new commit and skill.
+STUB_GIT_SHA=def5678 STUB_GIT_NEW=newstitch run_install
+expect "a re-run fetches instead of cloning again" "calls: $(calls)" grep -qF "fetch -q --depth 1 origin" "$T/calls"
+expect "a re-run mirrors the new commit" "out: $OUT" grep -qx def5678 "$T/home/orca-skills/stitch-skills/.plugin-version"
+expect "a re-run mirrors a skill added upstream" "out: $OUT" exists "$skills/newstitch/SKILL.md"
+# A failed update keeps the old mirror and does not stop the run.
+STUB_FAIL_FETCH=1 STUB_GIT_SHA=zzz9999 run_install
+expect "a failed Stitch update still exits 0" "exit $RC: $OUT" rc_is_zero
+expect "a failed Stitch update keeps the mirrored skills" "out: $OUT" exists "$skills/newstitch/SKILL.md"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+STUB_FAIL_CLONE=1 run_install
+expect "a first Stitch download that fails stops with a clear message" "exit $RC: $OUT" rc_not_zero
+expect "names the source and what to do" "out: $OUT" out_has "could not download or mirror stitch-skills from https://github.com/google-labs-code/stitch-skills"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+sed -i.bak 's#^SKILL_GIT_SOURCES=.*#SKILL_GIT_SOURCES="stitch=git@github.com:x/y.git"#' "$T/repo/config.env"
+run_install
+expect "refuses a git source that is not https" "exit $RC: $OUT" rc_not_zero
+expect "says what shape is expected" "out: $OUT" out_has "must be name=https://"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+sed -i.bak 's#^SKILL_GIT_SOURCES=.*#SKILL_GIT_SOURCES=""#' "$T/repo/config.env"
+run_install
+expect "works with no git sources" "exit $RC: $OUT" rc_is_zero
+expect "makes no git clone then" "calls: $(calls)" call_lacks 'git clone'
+rm -rf "$T"
+
+# 10. Node.js 22 or newer: a warning, never a stop.
+new_sandbox
+cache_all
+run_install
+expect "no Node warning with Node 22" "out: $OUT" not_out_has "Node.js"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+STUB_NODE_VERSION=v20.11.1 run_install
+expect "warns about Node 20" "out: $OUT" out_has "Node.js 20 found, but the Designer needs 22 or newer"
+expect "names what needs Node" "out: $OUT" out_has "Modern Web Guidance and the DESIGN.md lint"
+expect "still succeeds with an old Node" "exit $RC: $OUT" rc_is_zero
+rm -rf "$T"
+
+new_sandbox
+cache_all
+rm "$T/stub/node"
+TEST_PATH="/usr/bin:/bin:/usr/sbin:/sbin" run_install
+if PATH="/usr/bin:/bin:/usr/sbin:/sbin" command -v node >/dev/null; then
+  echo "  skip  no-Node test: a node exists in /usr/bin or /bin"
+else
+  expect "warns when Node.js is missing" "out: $OUT" out_has "Node.js not found. The Designer needs Node.js 22 or newer"
+  expect "still succeeds without Node.js" "exit $RC: $OUT" rc_is_zero
+fi
+rm -rf "$T"
+
+# 11. The optional Stitch key is never printed or passed on.
+new_sandbox
+cache_all
+sed -i.bak 's#^STITCH_API_KEY=.*#STITCH_API_KEY="sk-test-never-print-me"#' "$T/repo/config.env"
+run_install
+expect "never prints the Stitch key" "out: $OUT" not_out_has "sk-test-never-print-me"
+expect "says a key is set, without showing it" "out: $OUT" out_has "STITCH_API_KEY is set in config.env (not shown)"
+expect "does not pass the key to claude or git" "calls and env: $(calls) $(env_calls)" \
+  not_in_files "sk-test-never-print-me" "$T/calls" "$T/env"
+expect "does not write the key into a launchd job" "out: $OUT" \
+  not_in_files "sk-test-never-print-me" "$T/home/Library/LaunchAgents"/*
+rm -rf "$T"
+
+new_sandbox
+cache_all
+run_install
+expect "says no key is set and what happens then" "out: $OUT" out_has "STITCH_API_KEY is not set: the Designer will build HTML prototypes"
+expect "the example config has an empty key and the key line is documented" "config" grep -q '^STITCH_API_KEY=""$' "$repo/config.example.env"
+rm -rf "$T"
+
+# 12. A leftover job of a git source that was removed from config.env is stopped, a configured one is not.
+new_sandbox
+cache_all
+agents="$T/home/Library/LaunchAgents"
+me="${USER:-$(id -un)}"
+mkdir -p "$agents"
+echo x > "$agents/com.$me.orca-skill-sync.old-source.plist"
+run_install
+expect "stops the job of a removed git source" "out: $OUT" absent "$agents/com.$me.orca-skill-sync.old-source.plist"
+expect "leaves the configured Stitch job" "out: $OUT" exists "$agents/com.$me.orca-skill-sync.stitch-skills.plist"
 rm -rf "$T"
 
 echo

@@ -11,7 +11,8 @@
 #   - a skill plugin in SKILL_PLUGINS that isn't installed is installed (user scope),
 #   - an installed one is updated to its latest version (a failed update only warns),
 #   - the bots' skill folders are mirrored from the newest version right away,
-#   - sync jobs of plugins no longer in SKILL_PLUGINS are stopped.
+#   - skills from the git sources in SKILL_GIT_SOURCES (Stitch's) are downloaded or updated and mirrored,
+#   - sync jobs of plugins and git sources no longer in config.env are stopped.
 
 set -euo pipefail
 
@@ -25,7 +26,7 @@ mode="install"
 case "${1:-}" in
   "") ;;
   --uninstall) mode="uninstall" ;;
-  -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
   *) die "unknown option '$1' (try --help)" ;;
 esac
 
@@ -36,6 +37,12 @@ set -a
 # shellcheck source=/dev/null
 source "$config"
 set +a
+
+# The Stitch API key is only for the Stitch MCP server, which you add by hand. This script never
+# needs it: note whether it is set, then drop it so no command started below can see or print it.
+stitch_key_set=0
+[[ -n "${STITCH_API_KEY:-}" ]] && stitch_key_set=1
+unset STITCH_API_KEY
 
 : "${SKILL_PLUGINS:?set SKILL_PLUGINS in config.env}"
 : "${ORCA_SKILLS_DIR:=$HOME/orca-skills}"
@@ -51,6 +58,10 @@ done
 # (marketplaces can be empty: ${arr[@]} of an empty array is an error in bash 3.2 with set -u)
 for pair in ${marketplaces[@]+"${marketplaces[@]}"}; do
   [[ "$pair" == *=* ]] || die "SKILL_MARKETPLACES entry '$pair' must be name=owner/repo"
+done
+read -r -a git_sources <<< "${SKILL_GIT_SOURCES:-}"
+for pair in ${git_sources[@]+"${git_sources[@]}"}; do
+  [[ "$pair" == *=https://* && "${pair%%=*}" != "" ]] || die "SKILL_GIT_SOURCES entry '$pair' must be name=https://..."
 done
 
 # GitHub repo of a marketplace that isn't built in, from SKILL_MARKETPLACES. Empty if none.
@@ -75,11 +86,26 @@ run_sync() {
     "$BIN_DIR/orca-skill-sync.sh" "$action"
 }
 
+# The same for a skill source that is a public git repository (name=https-url).
+run_git_sync() {
+  local name="${1%%=*}" url="${1#*=}" action="$2"
+  env \
+    PLUGIN="$name" \
+    GIT_SOURCE="$url" \
+    DEST="$ORCA_SKILLS_DIR/$name" \
+    LABEL="$LAUNCHD_LABEL_PREFIX.orca-skill-sync.$name" \
+    INTERVAL="$SKILL_SYNC_INTERVAL" \
+    "$BIN_DIR/orca-skill-sync.sh" "$action"
+}
+
 # ── Uninstall ────────────────────────────────────────────────────────
 if [[ "$mode" == "uninstall" ]]; then
   [[ -x "$BIN_DIR/orca-skill-sync.sh" ]] || die "$BIN_DIR/orca-skill-sync.sh not found; nothing to stop"
   for entry in "${plugins[@]}"; do
     run_sync "$entry" uninstall
+  done
+  for pair in ${git_sources[@]+"${git_sources[@]}"}; do
+    run_git_sync "$pair" uninstall
   done
   say "sync jobs stopped. Mirrored skills in $ORCA_SKILLS_DIR and scripts in $BIN_DIR were left in place."
   exit 0
@@ -91,6 +117,18 @@ for tool in git zsh perl; do
 done
 command -v claude >/dev/null || die "Claude Code not found. Install it from https://code.claude.com, sign in, then run this again. Nothing was changed."
 command -v gh >/dev/null || say "warning: gh not found; the bots need it"
+
+# Node.js 22 or newer runs the Designer's commands: Modern Web Guidance (npx) and the DESIGN.md lint.
+# Nothing in this script needs it, so a missing or old Node is a warning, not a stop.
+node_major=""
+if command -v node >/dev/null; then
+  node_major="$(node --version 2>/dev/null | sed -n 's/^v\([0-9][0-9]*\)\..*/\1/p')"
+fi
+if [[ -z "$node_major" ]]; then
+  say "warning: Node.js not found. The Designer needs Node.js 22 or newer for Modern Web Guidance and the DESIGN.md lint: install it from https://nodejs.org"
+elif (( node_major < 22 )); then
+  say "warning: Node.js $node_major found, but the Designer needs 22 or newer for Modern Web Guidance and the DESIGN.md lint: update it from https://nodejs.org"
+fi
 
 # ── Scripts ──────────────────────────────────────────────────────────
 mkdir -p "$BIN_DIR"
@@ -187,6 +225,11 @@ done
 for entry in "${plugins[@]}"; do
   run_sync "$entry" install
 done
+# Git sources: a failed download stops the run, like a failed plugin install. An update that
+# fails once the source was downloaded before only warns (the mirror script keeps its clone).
+for pair in ${git_sources[@]+"${git_sources[@]}"}; do
+  run_git_sync "$pair" install || die "could not download or mirror ${pair%%=*} from ${pair#*=}. Check your network, then run this again."
+done
 
 # Stop this factory's sync jobs for plugins that are no longer in SKILL_PLUGINS. Their mirrored
 # folders and the plugins themselves stay. Only labels made like run_sync's are touched.
@@ -199,9 +242,12 @@ for plist in "$HOME/Library/LaunchAgents/$job_prefix"*.plist; do
   for entry in "${plugins[@]}"; do
     [[ "${entry%@*}" == "$job_plugin" ]] && wanted=1
   done
+  for pair in ${git_sources[@]+"${git_sources[@]}"}; do
+    [[ "${pair%%=*}" == "$job_plugin" ]] && wanted=1
+  done
   if (( wanted == 0 )); then
     LABEL="$label" "$BIN_DIR/orca-skill-sync.sh" uninstall
-    say "stopped the sync job of $job_plugin, which is no longer in SKILL_PLUGINS (its mirrored skills and the plugin were left in place)"
+    say "stopped the sync job of $job_plugin, which is no longer in SKILL_PLUGINS or SKILL_GIT_SOURCES (its mirrored skills and the plugin were left in place)"
     say "  to remove them: rm -rf \"$ORCA_SKILLS_DIR/$job_plugin\"   and   claude plugin uninstall $job_plugin --scope user"
   fi
 done
@@ -212,5 +258,13 @@ say "done. Skill sources to link in Orca:"
 for entry in "${plugins[@]}"; do
   echo "  $ORCA_SKILLS_DIR/${entry%@*}"
 done
+for pair in ${git_sources[@]+"${git_sources[@]}"}; do
+  echo "  $ORCA_SKILLS_DIR/${pair%%=*}"
+done
+if (( stitch_key_set )); then
+  say "STITCH_API_KEY is set in config.env (not shown). Add the Stitch MCP server for the Designer by hand: see the README."
+else
+  say "STITCH_API_KEY is not set: the Designer will build HTML prototypes instead of Stitch screens."
+fi
 echo
 echo "Next: ./scripts/render-souls.sh, then create the bots (see README, step 4)."

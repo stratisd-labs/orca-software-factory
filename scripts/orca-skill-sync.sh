@@ -16,6 +16,12 @@
 # Override any setting with an env var, e.g.:
 #   PLUGIN=my-plugin MARKETPLACE=my-marketplace ./orca-skill-sync.sh install
 #
+# Skills that are not a Claude Code plugin (Stitch's, for example) come from a public git
+# repository instead: set GIT_SOURCE to its https URL. The script keeps a shallow clone
+# in $GIT_CACHE/$PLUGIN (default ~/.cache/orca-skill-sync), updates it on every run, and
+# mirrors the skills of its newest commit. If the update fails it keeps the clone it has.
+#   PLUGIN=stitch-skills GIT_SOURCE=https://github.com/google-labs-code/stitch-skills ./orca-skill-sync.sh install
+#
 # Then in Orca: link $DEST as a skill source for each bot.
 
 set -euo pipefail
@@ -26,19 +32,47 @@ MARKETPLACE="${MARKETPLACE:-claude-plugins-official}"
 DEST="${DEST:-$HOME/orca-skills/$PLUGIN}"
 LABEL="${LABEL:-com.${USER}.orca-skill-sync.${PLUGIN}}"
 INTERVAL="${INTERVAL:-3600}"
+GIT_SOURCE="${GIT_SOURCE:-}"
+GIT_CACHE="${GIT_CACHE:-$HOME/.cache/orca-skill-sync}"
 
 CACHE="$HOME/.claude/plugins/cache/$MARKETPLACE/$PLUGIN"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 SELF="${0:A}"
 
-sync() {
-  # Newest installed version (numeric sort, so 1.10.0 > 1.9.0).
-  local versions=( "$CACHE"/*(/n) )
-  if (( ${#versions} == 0 )); then
-    echo "orca-skill-sync: no installed versions under $CACHE" >&2
-    exit 1
+# Bring the shallow clone of GIT_SOURCE up to date. Sets $latest (the folder to mirror) and $version.
+fetch_git_source() {
+  local clone="$GIT_CACHE/$PLUGIN"
+  if [[ -d "$clone/.git" ]]; then
+    git -C "$clone" fetch -q --depth 1 origin 2>/dev/null \
+      && git -C "$clone" reset -q --hard FETCH_HEAD \
+      || echo "orca-skill-sync: could not update $GIT_SOURCE; keeping what is already downloaded" >&2
+  else
+    mkdir -p "$GIT_CACHE"
+    rm -rf "$clone"
+    if ! git clone -q --depth 1 "$GIT_SOURCE" "$clone"; then
+      rm -rf "$clone"
+      echo "orca-skill-sync: could not download $GIT_SOURCE" >&2
+      exit 1
+    fi
   fi
-  local latest="${versions[-1]}"
+  latest="$clone"
+  version="$(git -C "$clone" rev-parse --short HEAD)"
+}
+
+sync() {
+  local latest version
+  if [[ -n "$GIT_SOURCE" ]]; then
+    fetch_git_source
+  else
+    # Newest installed version (numeric sort, so 1.10.0 > 1.9.0).
+    local versions=( "$CACHE"/*(/n) )
+    if (( ${#versions} == 0 )); then
+      echo "orca-skill-sync: no installed versions under $CACHE" >&2
+      exit 1
+    fi
+    latest="${versions[-1]}"
+    version="${latest:t}"
+  fi
 
   local skills="$DEST/.claude/skills"
   local tmp="$skills.tmp"
@@ -61,8 +95,8 @@ sync() {
   rm -rf "$skills"
   mv "$tmp" "$skills"
   [[ -d "$DEST/.git" ]] || git -C "$DEST" init -q
-  printf '%s\n' "${latest:t}" > "$DEST/.plugin-version"
-  echo "orca-skill-sync: $count skills from $PLUGIN ${latest:t} -> $skills"
+  printf '%s\n' "$version" > "$DEST/.plugin-version"
+  echo "orca-skill-sync: $count skills from $PLUGIN $version -> $skills"
 }
 
 install() {
@@ -80,6 +114,8 @@ install() {
     <key>PLUGIN</key><string>$PLUGIN</string>
     <key>MARKETPLACE</key><string>$MARKETPLACE</string>
     <key>DEST</key><string>$DEST</string>
+    <key>GIT_SOURCE</key><string>$GIT_SOURCE</string>
+    <key>GIT_CACHE</key><string>$GIT_CACHE</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>$INTERVAL</integer>

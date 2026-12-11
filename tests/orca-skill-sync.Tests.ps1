@@ -184,4 +184,87 @@ Test-Case 'default destination and cache sit under the home folder' {
   Assert-Match $text "'claude-plugins-official'" 'default marketplace'
 }
 
+# A local git repository to use as -GitSource (a file:// URL, so a shallow clone works offline).
+function New-SourceRepo([string]$Work, [hashtable]$Files) {
+  $repo = Join-Path $Work 'source'
+  New-Item -ItemType Directory -Path $repo -Force | Out-Null
+  & git -C $repo init -q
+  Add-SourceCommit $repo $Files 'first'
+  return $repo
+}
+
+function Add-SourceCommit([string]$Repo, [hashtable]$Files, [string]$Message) {
+  foreach ($relative in $Files.Keys) {
+    if ($null -eq $Files[$relative]) {
+      Remove-Item -LiteralPath (Join-Path $Repo $relative) -Recurse -Force
+    } else {
+      New-File (Join-Path $Repo $relative) $Files[$relative]
+    }
+  }
+  & git -C $Repo add -A
+  & git -C $Repo -c user.name=test -c user.email=test@example.com commit -q -m $Message
+}
+
+function Get-Sha([string]$Repo) { return ((& git -C $Repo rev-parse --short HEAD) | Out-String).Trim() }
+
+function Invoke-GitSync($Work, [string]$Url) {
+  return Invoke-Script $sync @('-Plugin', 'stitch', '-Dest', (Join-Path $Work 'dest'), '-GitSource', $Url, '-GitCache', (Join-Path $Work 'gitcache'))
+}
+
+Test-Case 'a git source is cloned and its skills mirrored, with the commit as the version' {
+  $w = New-TestDir
+  $repo = New-SourceRepo $w @{
+    'plugins/stitch-design/skills/design-md/SKILL.md' = 'design'
+    'plugins/stitch-design/skills/extract/SKILL.md' = 'extract'
+    '.agents/skills/hidden/SKILL.md' = 'must not be mirrored'
+  }
+  $r = Invoke-GitSync $w ([System.Uri]::new($repo).AbsoluteUri)
+  Assert-Equal $r.ExitCode 0 "exit code (stderr: $($r.Err))"
+  Assert-Equal ((Get-Skills $w) -join ',') 'design-md,extract' 'mirrored skills (hidden folder skipped)'
+  $sha = Get-Sha $repo
+  Assert-Equal ([System.IO.File]::ReadAllText((Join-Path (Join-Path $w 'dest') '.plugin-version'))) "$sha`n" 'version file holds the commit'
+  Assert-Match $r.Out "orca-skill-sync: 2 skills from stitch $sha ->" 'summary line'
+}
+
+Test-Case 'a git source is updated on the next run: new commit, new skill, removed skill gone' {
+  $w = New-TestDir
+  $repo = New-SourceRepo $w @{ 'plugins/p/skills/old/SKILL.md' = 'old'; 'plugins/p/skills/keep/SKILL.md' = 'keep' }
+  $url = [System.Uri]::new($repo).AbsoluteUri
+  [void](Invoke-GitSync $w $url)
+  Add-SourceCommit $repo @{ 'plugins/p/skills/old' = $null; 'plugins/p/skills/added/SKILL.md' = 'added' } 'second'
+  $r = Invoke-GitSync $w $url
+  Assert-Equal $r.ExitCode 0 "exit code (stderr: $($r.Err))"
+  Assert-Equal ((Get-Skills $w) -join ',') 'added,keep' 'mirrored skills after the update'
+  Assert-Equal ([System.IO.File]::ReadAllText((Join-Path (Join-Path $w 'dest') '.plugin-version'))) ((Get-Sha $repo) + "`n") 'version is the new commit'
+}
+
+Test-Case 'a failed update keeps the old mirror and exits 0 with a warning' {
+  $w = New-TestDir
+  $repo = New-SourceRepo $w @{ 'plugins/p/skills/one/SKILL.md' = 'one' }
+  $url = [System.Uri]::new($repo).AbsoluteUri
+  [void](Invoke-GitSync $w $url)
+  Remove-Item -LiteralPath $repo -Recurse -Force
+  $r = Invoke-GitSync $w $url
+  Assert-Equal $r.ExitCode 0 "exit code (stderr: $($r.Err))"
+  Assert-Equal ((Get-Skills $w) -join ',') 'one' 'the old mirror is still there'
+  Assert-Match ($r.Out + $r.Err) 'could not update .*; keeping what is already downloaded' 'warning'
+}
+
+Test-Case 'a first download that fails exits non-zero, says so and leaves nothing behind' {
+  $w = New-TestDir
+  $r = Invoke-GitSync $w ([System.Uri]::new((Join-Path $w 'no-such-repo')).AbsoluteUri)
+  Assert-True ($r.ExitCode -ne 0) 'expected a non-zero exit code'
+  Assert-Match $r.Err 'orca-skill-sync: could not download ' 'message'
+  Assert-True (-not (Test-Path -LiteralPath (Join-Path (Join-Path $w 'gitcache') 'stitch'))) 'no half clone left behind'
+  Assert-Equal (Get-Skills $w).Count 0 'nothing mirrored'
+}
+
+Test-Case 'plugin skills inside a dot folder are skipped, like on macOS' {
+  $w = New-TestDir
+  New-FakeCache (Join-Path $w 'cache') 'market' 'demo' @{ '1.0.0' = @('skills/real/SKILL.md', '.hidden/skills/ghost/SKILL.md') }
+  $r = Invoke-Sync $w
+  Assert-Equal $r.ExitCode 0 "exit code (stderr: $($r.Err))"
+  Assert-Equal ((Get-Skills $w) -join ',') 'real' 'mirrored skills'
+}
+
 Complete-Tests

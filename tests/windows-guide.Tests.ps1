@@ -31,9 +31,21 @@ Test-Case 'the plugins and marketplaces in the guide match SKILL_PLUGINS in conf
   }
 }
 
+Test-Case 'the git sources in the guide match SKILL_GIT_SOURCES in config.example.env' {
+  $config = [System.IO.File]::ReadAllText((Join-Path $repo 'config.example.env'))
+  $m = [regex]::Match($config, 'SKILL_GIT_SOURCES="([^"]+)"')
+  Assert-True $m.Success 'SKILL_GIT_SOURCES not found'
+  foreach ($pair in ($m.Groups[1].Value -split '\s+')) {
+    $name, $url = $pair -split '=', 2
+    Assert-True ($guide.Contains("-Plugin $name -GitSource $url")) "no mirror command for $pair"
+    Assert-True ($guide.Contains("orca-skill-sync $name")) "no scheduled task for $name"
+  }
+  Assert-True ($guide.Contains('Node.js')) 'the guide does not mention Node.js 22'
+}
+
 Test-Case 'the parameters the guide uses exist on the mirror script' {
   $script = [System.IO.File]::ReadAllText((Join-Path (Join-Path $repo 'scripts') 'orca-skill-sync.ps1'))
-  foreach ($param in @('Plugin', 'Marketplace', 'CacheRoot')) {
+  foreach ($param in @('Plugin', 'Marketplace', 'CacheRoot', 'GitSource', 'GitCache')) {
     Assert-True ($script -match "\[string\]\`$$param\b") "-$param is not a parameter of the script"
   }
   Assert-True ($guide.Contains('-Plugin') -and $guide.Contains('-Marketplace')) 'guide uses -Plugin and -Marketplace'
