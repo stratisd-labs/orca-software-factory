@@ -38,11 +38,13 @@ set -a
 source "$config"
 set +a
 
-# The Stitch API key is only for the Stitch MCP server, which you add by hand. This script never
-# needs it: note whether it is set, then drop it so no command started below can see or print it.
-stitch_key_set=0
-[[ -n "${STITCH_API_KEY:-}" ]] && stitch_key_set=1
+# The Stitch API key is only used to register the Stitch MCP server for the Designer, at the end.
+# Keep it in a plain (not exported) variable and drop it from the environment, so no other command
+# started below can see it, and it is never printed.
+stitch_key="${STITCH_API_KEY:-}"
 unset STITCH_API_KEY
+stitch_key_set=0
+[[ -n "$stitch_key" ]] && stitch_key_set=1
 
 : "${SKILL_PLUGINS:?set SKILL_PLUGINS in config.env}"
 : "${ORCA_SKILLS_DIR:=$HOME/orca-skills}"
@@ -260,6 +262,103 @@ for plist in "$HOME/Library/LaunchAgents/$job_prefix"*.plist; do
   fi
 done
 
+# ── MCP servers, registered per bot through Orca ─────────────────────
+# BOT_MCP_SERVERS has one bot|name|command per line. The command may contain ${STITCH_API_KEY}: such a
+# line is registered only when a key is set, and the key is filled in only for the call to Orca. What
+# is printed always shows the placeholder, never the key. Orca lists each registered tool with the
+# command it runs, so a server whose command differs from the configured one is replaced.
+orca_cli="${ORCA_CLI_COMMAND:-orca}"
+# shellcheck disable=SC2016  # the literal text ${STITCH_API_KEY} is what config.env contains
+key_token='${STITCH_API_KEY}'
+
+mcp_manual_command() {  # bot name command: the command to run by hand, key left as a placeholder
+  local shown="${3//"$key_token"/<your Stitch API key>}"
+  printf "  orca bot tools add '%s' --name %s --bot %s\n" "$shown" "$2" "$1"
+}
+
+# JSON from Orca -> one line per bot name, or per own tool as "name<TAB>command".
+# Usage: json_names bots|own
+json_names() {
+  perl -MJSON::PP -e '
+    local $/; my $d = eval { decode_json(<STDIN>) } or exit 0;
+    my $r = $d->{result} or exit 0;
+    if ($ARGV[0] eq "bots") { print "$_->{name}\n" for @{ $r->{bots} || [] }; exit 0 }
+    for my $x (@{ $r->{own} || [] }) { print "$x->{name}\t", (defined $x->{detail} ? $x->{detail} : ""), "\n" }
+  ' "$1"
+}
+
+register_mcp_servers() {
+  local line bot name cmd real known_bots own out verb missing=""
+  local entries=()
+  while IFS= read -r line; do
+    [[ -z "${line//[[:space:]]/}" || "$line" == \#* ]] && continue
+    [[ "$line" == *"|"*"|"* ]] || die "BOT_MCP_SERVERS line '$line' must be bot|name|command"
+    entries+=("$line")
+  done <<< "${BOT_MCP_SERVERS:-}"
+  (( ${#entries[@]} > 0 )) || return 0
+
+  echo
+  if ! command -v "$orca_cli" >/dev/null 2>&1; then
+    say "warning: Orca's command line ('$orca_cli') was not found, so the bots' MCP servers were not registered. Run these by hand (Orca installs the command from its settings):"
+    for line in "${entries[@]}"; do
+      IFS='|' read -r bot name cmd <<< "$line"
+      mcp_manual_command "$bot" "$name" "$cmd"
+    done
+    return 0
+  fi
+  if ! known_bots="$("$orca_cli" bot list --json 2>/dev/null | json_names bots)" || [[ -z "$known_bots" ]]; then
+    say "warning: could not reach Orca, so the bots' MCP servers were not registered. Start Orca and run this again, or run these by hand:"
+    for line in "${entries[@]}"; do
+      IFS='|' read -r bot name cmd <<< "$line"
+      mcp_manual_command "$bot" "$name" "$cmd"
+    done
+    return 0
+  fi
+
+  for line in "${entries[@]}"; do
+    IFS='|' read -r bot name cmd <<< "$line"
+    if ! grep -qxF "$bot" <<< "$known_bots"; then
+      case " $missing " in *" $bot "*) ;; *) missing="$missing $bot" ;; esac
+      continue
+    fi
+    real="$cmd"
+    if [[ "$cmd" == *"$key_token"* ]]; then
+      if [[ -z "$stitch_key" ]]; then
+        say "skipped $name for $bot: it needs STITCH_API_KEY, which is not set in config.env"
+        continue
+      fi
+      real="${cmd//"$key_token"/$stitch_key}"
+    fi
+    own="$("$orca_cli" bot tools --bot "$bot" --json 2>/dev/null | json_names own)"
+    if grep -q "^$name	" <<< "$own"; then
+      if grep -qxF "$name	$real" <<< "$own"; then
+        say "$name is already registered for $bot"
+        continue
+      fi
+      if ! out="$("$orca_cli" bot tools rm "$name" --bot "$bot" 2>&1)"; then
+        say "warning: could not replace $name for $bot: ${out//"$stitch_key"/***}"
+        continue
+      fi
+      verb="updated"
+    else
+      verb="registered"
+    fi
+    if out="$("$orca_cli" bot tools add "$real" --name "$name" --bot "$bot" 2>&1)"; then
+      say "$verb $name for $bot"
+    else
+      # Orca's message could echo the command, so hide the key before showing it.
+      say "warning: could not register $name for $bot: ${out//"${stitch_key:-@@none@@}"/***}"
+      say "  by hand:"
+      mcp_manual_command "$bot" "$name" "$cmd"
+    fi
+  done
+  if [[ -n "$missing" ]]; then
+    missing="${missing# }"
+    say "bots not created in Orca yet: ${missing// /, }. Create them, then run ./scripts/install.sh again to register their MCP servers."
+  fi
+}
+register_mcp_servers
+
 # ── Next steps ───────────────────────────────────────────────────────
 echo
 say "done. Skill sources to link in Orca:"
@@ -270,9 +369,9 @@ for pair in ${git_sources[@]+"${git_sources[@]}"}; do
   echo "  $ORCA_SKILLS_DIR/${pair%%=*}"
 done
 if (( stitch_key_set )); then
-  say "STITCH_API_KEY is set in config.env (not shown). Add the Stitch MCP server for the Designer by hand: see the README."
+  say "STITCH_API_KEY is set in config.env (not shown)."
 else
   say "STITCH_API_KEY is not set: the Designer will build HTML prototypes instead of Stitch screens."
 fi
 echo
-echo "Next: ./scripts/render-souls.sh, then create the bots (see README, step 4)."
+echo "Next: ./scripts/render-souls.sh, then create the bots (see README, step 5), then run ./scripts/install.sh again so each bot's MCP servers are registered."

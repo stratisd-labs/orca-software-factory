@@ -104,7 +104,39 @@ case "\$*" in
 esac
 exec $REAL_GIT "\$@"
 GITSTUB
-  chmod +x "$T/stub/claude" "$T/stub/launchctl" "$T/stub/node" "$T/stub/git"
+  # orca: a pretend Orca CLI, so a test never touches the real Orca. Bots come from $STUB_BOTS; each bot's
+  # own tools live in $STUB_ORCA_STATE/own-<bot> as "name<TAB>command". STUB_FAIL_ORCA_ADD makes `tools add`
+  # fail, echoing the command like a chatty real error would.
+  mkdir -p "$T/orca-state"
+  cat > "$T/stub/orca" <<'ORCASTUB'
+#!/bin/sh
+echo "orca $*" >> "$STUB_ORCA_LOG"
+own_file() { echo "$STUB_ORCA_STATE/own-$1"; }
+if [ "$1 $2" = "bot list" ]; then
+  [ -n "$STUB_ORCA_DOWN" ] && exit 1
+  printf '{"ok":true,"result":{"bots":['
+  sep=""; for b in $STUB_BOTS; do printf '%s{"name":"%s"}' "$sep" "$b"; sep=","; done
+  printf ']}}\n'; exit 0
+fi
+if [ "$1 $2" = "bot tools" ]; then
+  case "$3" in
+    add)
+      [ -n "$STUB_FAIL_ORCA_ADD" ] && { echo "could not add: $4"; exit 1; }
+      printf '%s\t%s\n' "$6" "$4" >> "$(own_file "$8")"; exit 0 ;;
+    rm)
+      f="$(own_file "$6")"; [ -f "$f" ] && grep -v "^$4	" "$f" > "$f.new"; mv "$f.new" "$f" 2>/dev/null; exit 0 ;;
+    --bot)
+      printf '{"ok":true,"result":{"own":['
+      sep=""
+      if [ -f "$(own_file "$4")" ]; then
+        while IFS='	' read -r n c; do printf '%s{"name":"%s","detail":"%s","remote":false}' "$sep" "$n" "$c"; sep=","; done < "$(own_file "$4")"
+      fi
+      printf ']}}\n'; exit 0 ;;
+  esac
+fi
+exit 0
+ORCASTUB
+  chmod +x "$T/stub/claude" "$T/stub/launchctl" "$T/stub/node" "$T/stub/git" "$T/stub/orca"
 }
 
 # run_install: runs the sandboxed install.sh; sets OUT and RC.
@@ -114,6 +146,8 @@ run_install() {
     HOME="$T/home" PATH="$T/stub:${TEST_PATH:-$PATH}" STUB_LOG="$T/calls" STUB_ENV_LOG="$T/env" \
     STUB_FAIL_INSTALL="${STUB_FAIL_INSTALL:-}" STUB_FAIL_MARKETPLACE="${STUB_FAIL_MARKETPLACE:-}" \
     STUB_FAIL_UPDATE="${STUB_FAIL_UPDATE:-}" STUB_NEW_VERSION="${STUB_NEW_VERSION:-}" \
+    ORCA_CLI_COMMAND="${TEST_ORCA:-$T/stub/orca}" STUB_ORCA_LOG="$T/orca-calls" STUB_ORCA_STATE="$T/orca-state" \
+    STUB_BOTS="${STUB_BOTS-Planner Coder Reviewer Designer}" STUB_FAIL_ORCA_ADD="${STUB_FAIL_ORCA_ADD:-}" STUB_ORCA_DOWN="${STUB_ORCA_DOWN:-}" \
     STUB_FAIL_CLONE="${STUB_FAIL_CLONE:-}" STUB_FAIL_FETCH="${STUB_FAIL_FETCH:-}" \
     STUB_GIT_SHA="${STUB_GIT_SHA:-abc1234}" STUB_GIT_NEW="${STUB_GIT_NEW:-}" STUB_NODE_VERSION="${STUB_NODE_VERSION:-v22.1.0}" \
     "$T/repo/scripts/install.sh" 2>&1)"
@@ -129,6 +163,10 @@ cache_all() {
   cache googlechrome modern-web-guidance
 }
 calls() { cat "$T/calls"; }
+orca_calls() { cat "$T/orca-calls" 2>/dev/null; }
+orca_has() { grep -qF -- "$1" "$T/orca-calls" 2>/dev/null; }
+orca_lacks() { ! orca_has "$1"; }
+own_has() { grep -qxF -- "$2" "$T/orca-state/own-$1" 2>/dev/null; }
 env_calls() { cat "$T/env"; }
 env_lines() { grep -c '^env ' "$T/env"; }
 
@@ -293,7 +331,7 @@ rm -rf "$T"
 # 6. No Claude Code: stops before changing anything.
 new_sandbox
 rm "$T/stub/claude"
-OUT="$(HOME="$T/home" PATH="$T/stub:/usr/bin:/bin:/usr/sbin:/sbin" "$T/repo/scripts/install.sh" 2>&1)"; RC=$?
+OUT="$(HOME="$T/home" ORCA_CLI_COMMAND="$T/stub/orca" PATH="$T/stub:/usr/bin:/bin:/usr/sbin:/sbin" "$T/repo/scripts/install.sh" 2>&1)"; RC=$?
 if PATH="/usr/bin:/bin:/usr/sbin:/sbin" command -v claude >/dev/null; then
   echo "  skip  no-Claude-Code test: a claude exists in /usr/bin or /bin"
 else
@@ -307,7 +345,7 @@ rm -rf "$T"
 new_sandbox
 mkdir -p "$T/home/bin"
 cp "$repo/scripts/orca-skill-sync.sh" "$T/home/bin/orca-skill-sync.sh"
-OUT="$(HOME="$T/home" PATH="$T/stub:/usr/bin:/bin:/usr/sbin:/sbin" "$T/repo/scripts/install.sh" --uninstall 2>&1)"; RC=$?
+OUT="$(HOME="$T/home" ORCA_CLI_COMMAND="$T/stub/orca" PATH="$T/stub:/usr/bin:/bin:/usr/sbin:/sbin" "$T/repo/scripts/install.sh" --uninstall 2>&1)"; RC=$?
 expect "--uninstall works as before" "exit $RC: $OUT" rc_is_zero
 expect "--uninstall reports the jobs stopped" "out: $OUT" out_has "sync jobs stopped"
 expect "--uninstall makes no claude calls" "calls: $(calls)" is_empty_file "$T/calls"
@@ -461,6 +499,107 @@ expect "does not suggest claude plugin uninstall for a git source" "out: $OUT" n
 expect "leaves the download in place" "out: $OUT" exists "$T/home/.cache/orca-skill-sync/extra-src"
 expect "keeps the Stitch job" "out: $OUT" exists "$T/home/Library/LaunchAgents/com.$me.orca-skill-sync.stitch-skills.plist"
 rm -rf "$T"
+
+# 14. MCP servers are registered per bot through Orca's per-bot tools.
+chrome="npx -y chrome-devtools-mcp@latest"
+new_sandbox
+cache_all
+run_install
+expect "registers Chrome DevTools for the Reviewer" "orca: $(orca_calls)" \
+  orca_has "orca bot tools add $chrome --name chrome-devtools --bot Reviewer"
+expect "says so" "out: $OUT" out_has "registered chrome-devtools for Reviewer"
+expect "the Reviewer now has it" "orca: $(orca_calls)" own_has Reviewer "chrome-devtools	$chrome"
+expect "registers nothing for the other bots" "orca: $(orca_calls)" orca_lacks "--bot Planner"
+expect "skips Stitch for the Designer without a key, and says why" "out: $OUT" \
+  out_has "skipped stitch for Designer: it needs STITCH_API_KEY"
+expect "does not add Stitch without a key" "orca: $(orca_calls)" orca_lacks "mcp-remote"
+# A second run: already registered, nothing is added or removed.
+: > "$T/orca-calls"
+run_install
+expect "a re-run reports it as already registered" "out: $OUT" out_has "chrome-devtools is already registered for Reviewer"
+expect "a re-run adds nothing" "orca: $(orca_calls)" orca_lacks "tools add"
+expect "a re-run removes nothing" "orca: $(orca_calls)" orca_lacks "tools rm"
+# The command changes in config.env: the old one is replaced.
+sed -i.bak 's#chrome-devtools-mcp@latest#chrome-devtools-mcp@1.2.3#' "$T/repo/config.env"
+: > "$T/orca-calls"
+run_install
+expect "a changed command is replaced" "out: $OUT" out_has "updated chrome-devtools for Reviewer"
+expect "the old one is removed first" "orca: $(orca_calls)" orca_has "orca bot tools rm chrome-devtools --bot Reviewer"
+expect "the new one is added" "orca: $(orca_calls)" orca_has "chrome-devtools-mcp@1.2.3 --name chrome-devtools --bot Reviewer"
+expect "the Reviewer has only the new one" "orca: $(orca_calls)" own_has Reviewer "chrome-devtools	npx -y chrome-devtools-mcp@1.2.3"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+STUB_BOTS="Planner Coder" run_install
+expect "skips a bot that does not exist and registers nothing" "orca: $(orca_calls)" orca_lacks "tools add"
+expect "says which bots to create and to run install.sh again" "out: $OUT" \
+  out_has "bots not created in Orca yet: Reviewer, Designer. Create them, then run ./scripts/install.sh again"
+expect "still succeeds" "exit $RC: $OUT" rc_is_zero
+rm -rf "$T"
+
+# 15. The Stitch key: registered for the Designer only when set, and never printed.
+new_sandbox
+cache_all
+sed -i.bak 's#^STITCH_API_KEY=.*#STITCH_API_KEY="sk-stitch-secret-1234"#' "$T/repo/config.env"
+run_install
+expect "registers Stitch for the Designer when a key is set" "out: $OUT" out_has "registered stitch for Designer"
+expect "passes the key to Orca in the command" "orca: $(orca_calls)" \
+  orca_has "npx -y mcp-remote https://stitch.googleapis.com/mcp --header X-Goog-Api-Key:sk-stitch-secret-1234 --name stitch --bot Designer"
+expect "never prints the key" "out: $OUT" not_out_has "sk-stitch-secret-1234"
+expect "does not give Stitch to the Reviewer" "orca: $(orca_calls)" orca_lacks "mcp-remote https://stitch.googleapis.com/mcp --header X-Goog-Api-Key:sk-stitch-secret-1234 --name stitch --bot Reviewer"
+expect "keeps the key out of claude, git and launchd" "files" \
+  not_in_files "sk-stitch-secret-1234" "$T/calls" "$T/env" "$T/home/Library/LaunchAgents"/*
+run_install
+expect "a re-run sees Stitch as already registered" "out: $OUT" out_has "stitch is already registered for Designer"
+expect "and still never prints the key" "out: $OUT" not_out_has "sk-stitch-secret-1234"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+sed -i.bak 's#^STITCH_API_KEY=.*#STITCH_API_KEY="sk-stitch-secret-1234"#' "$T/repo/config.env"
+STUB_FAIL_ORCA_ADD=1 run_install
+expect "a failed registration is a warning, not a stop" "exit $RC: $OUT" rc_is_zero
+expect "says which one failed" "out: $OUT" out_has "warning: could not register stitch for Designer"
+expect "never prints the key, even when Orca echoes the command" "out: $OUT" not_out_has "sk-stitch-secret-1234"
+expect "prints the manual command with a placeholder" "out: $OUT" \
+  out_has "orca bot tools add 'npx -y mcp-remote https://stitch.googleapis.com/mcp --header X-Goog-Api-Key:<your Stitch API key>' --name stitch --bot Designer"
+rm -rf "$T"
+
+# 16. Without Orca's command line, or with Orca not running: warn, print the manual commands, go on.
+new_sandbox
+cache_all
+sed -i.bak 's#^STITCH_API_KEY=.*#STITCH_API_KEY="sk-stitch-secret-1234"#' "$T/repo/config.env"
+TEST_ORCA="$T/no-such-orca" run_install
+expect "exits 0 without Orca's command line" "exit $RC: $OUT" rc_is_zero
+expect "warns that it was not found" "out: $OUT" out_has "warning: Orca's command line"
+expect "prints the Reviewer command to run by hand" "out: $OUT" \
+  out_has "orca bot tools add '$chrome' --name chrome-devtools --bot Reviewer"
+expect "prints the Stitch command without the key" "out: $OUT" out_has "X-Goog-Api-Key:<your Stitch API key>' --name stitch --bot Designer"
+expect "never prints the key" "out: $OUT" not_out_has "sk-stitch-secret-1234"
+expect "the skills were still installed and mirrored" "out: $OUT" exists "$T/home/orca-skills/mattpocock-skills/.plugin-version"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+STUB_ORCA_DOWN=1 run_install
+expect "warns when Orca can't be reached" "out: $OUT" out_has "warning: could not reach Orca"
+expect "still exits 0" "exit $RC: $OUT" rc_is_zero
+rm -rf "$T"
+
+new_sandbox
+cache_all
+sed -i.bak 's#^BOT_MCP_SERVERS=.*#BOT_MCP_SERVERS=""#' "$T/repo/config.env"
+# (the example config's setting spans several lines; blank the rest too)
+perl -0pi -e 's/BOT_MCP_SERVERS=""\n.*?\n"\n/BOT_MCP_SERVERS=""\n/s' "$T/repo/config.env"
+run_install
+expect "with no MCP servers configured it touches nothing in Orca" "orca: $(orca_calls)" orca_lacks "bot tools"
+expect "and still exits 0" "exit $RC: $OUT" rc_is_zero
+rm -rf "$T"
+
+# 17. The tests above never reach the real Orca.
+expect "the example config lists the Reviewer's and the Designer's servers" "config" \
+  grep -q '^Reviewer|chrome-devtools|npx -y chrome-devtools-mcp@latest$' "$repo/config.example.env"
 
 echo
 echo "$passes passed, $failures failed"

@@ -189,6 +189,22 @@ Follow [README step 5](../README.md#5-create-the-bots-in-orca) for the three bot
 
 - **Check:** in each bot's chat ask `List the skills you can use.` and compare with [the README's table](../README.md#5-create-the-bots-in-orca). Skills that only start when you type their slash command (`to-spec`, `to-tickets`, `grill-with-docs`, `grill-me` for the Planner; `implement`, `implement-spec` for the Coder) show as linked but not startable. That is expected.
 
+- **MCP servers.** There is no `install.sh` on Windows, so register each bot's servers by hand, in a terminal where Orca's `orca` command works, once the bot exists. Only that bot gets the server:
+
+  ```powershell
+  orca bot tools add "npx -y chrome-devtools-mcp@latest" --name chrome-devtools --bot Reviewer
+  ```
+
+  The Reviewer's server opens the changed screens in a real Chrome, so it needs Node.js and Google Chrome, and it can see everything in the browser it controls. If you have a Stitch API key, give the Designer Stitch the same way (the key stays in your shell and is not written in this guide):
+
+  ```powershell
+  $env:STITCH_API_KEY = Read-Host 'Stitch API key'
+  orca bot tools add "npx -y mcp-remote https://stitch.googleapis.com/mcp --header X-Goog-Api-Key:$env:STITCH_API_KEY" --name stitch --bot Designer
+  Remove-Item Env:STITCH_API_KEY
+  ```
+
+  Check a bot's servers with `orca bot tools --bot Reviewer`. To change one, remove it first with `orca bot tools rm chrome-devtools --bot Reviewer`, then add it again.
+
 Then add each project, as in [README step 6](../README.md#6-add-each-project). The Windows difference is the repo's **Setup Script**. In Orca, set it to:
 
 ```text
