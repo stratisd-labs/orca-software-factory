@@ -126,6 +126,15 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 
 Some skills show as linked but can't be started by the bot itself: they only start when you type their slash command in the bot's chat. For the Planner these are `to-spec`, `to-tickets`, `grill-with-docs` and `grill-me`; for the Coder, `implement` and `implement-spec`. A bot that lists them as "linked but not startable" is set up correctly.
 
+**Register the bots' MCP servers.** Run `./scripts/install.sh` again after creating the bots. It gives each bot the MCP servers listed in `BOT_MCP_SERVERS` in `config.env`, through Orca's per-bot tools, so only that bot gets them, in every project:
+
+| Bot | Server | Registered when |
+| --- | --- | --- |
+| `Reviewer` | `chrome-devtools` (`npx -y chrome-devtools-mcp@latest`): opens the changed screens in a real Chrome. Needs Node.js and Google Chrome. It can see everything in the browser it controls, so don't leave it pointed at a profile with sessions you wouldn't want an agent to read. | the Reviewer exists |
+| `Designer` | `stitch` (through the `mcp-remote` proxy, with your key): makes the screens in Stitch | the Designer exists and `STITCH_API_KEY` is set in `config.env` |
+
+Each run prints one line per server: registered, updated (the command in `config.env` changed), or already registered. A bot you haven't created yet is skipped, and the script names it and tells you to run it again. A failed registration is a warning with the command to run by hand, and the script never prints the key. Check a bot's servers by name with `orca bot tools --bot Reviewer --json | jq -r '.result.own[].name'`. Don't run `orca bot tools --bot Designer` without `--json` and `jq`: it prints each server's full command, and the Designer's contains your Stitch key in plain text. If Orca's command line isn't found or Orca isn't running, the script prints the commands instead and carries on.
+
 ### 6. Add each project
 
 A room is per **project**, not per repo. The same three bots serve every room.
