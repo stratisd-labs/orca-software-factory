@@ -4,6 +4,7 @@
 # Usage:
 #   ./scripts/install.sh              # install or update (safe to re-run)
 #   ./scripts/install.sh --uninstall  # stop the sync jobs (mirrored skills and scripts stay)
+#   ./scripts/install.sh --prompts-pasted  # confirm you pasted the prompts a run named (it names them on every run until then)
 #
 # Reads config.env. Needs macOS (the sync jobs use launchd) and Claude Code.
 # Every run brings the setup in line with config.env, so running it again is how
@@ -28,6 +29,7 @@ mode="install"
 case "${1:-}" in
   "") ;;
   --uninstall) mode="uninstall" ;;
+  --prompts-pasted) mode="prompts-pasted" ;;
   -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
   *) die "unknown option '$1' (try --help)" ;;
 esac
@@ -101,6 +103,27 @@ run_git_sync() {
     INTERVAL="$SKILL_SYNC_INTERVAL" \
     "$BIN_DIR/orca-skill-sync.sh" "$action"
 }
+
+# ── Confirm pasted prompts ───────────────────────────────────────────
+# A prompt a run named stays "to paste" until this is run: only then is the kept copy (what Orca has) updated.
+prompt_state="${XDG_STATE_HOME:-$HOME/.local/state}/orca-software-factory/prompts"
+if [[ "$mode" == "prompts-pasted" ]]; then
+  log="$prompt_state/prompts-to-paste.log"
+  [[ -f "$log" ]] || { say "no prompts are waiting to be pasted"; exit 0; }
+  render_out="$("$root/scripts/render-souls.sh" 2>&1)" || die "./scripts/render-souls.sh failed (check config.env). Its last line: $(printf '%s\n' "$render_out" | tail -n 1)"
+  n=0
+  while read -r src _; do
+    src="${src%:}"
+    [[ -f "$root/out/$src/SOUL.md" ]] || continue
+    kept="$prompt_state/$src.md"
+    if [[ -f "$kept" ]] && ! cmp -s "$kept" "$root/out/$src/SOUL.md"; then cp "$kept" "$kept.previous"; fi
+    cp "$root/out/$src/SOUL.md" "$kept"
+    n=$((n + 1))
+  done < "$log"
+  rm -f "$log"
+  say "recorded $n prompt(s) as pasted. The next run says they are unchanged until a prompt changes."
+  exit 0
+fi
 
 # ── Uninstall ────────────────────────────────────────────────────────
 if [[ "$mode" == "uninstall" ]]; then
@@ -363,16 +386,16 @@ register_mcp_servers() {
 # named. Orca has no command to read a bot's model or to set its prompt, so:
 #   - the model is set on every run (setting the same value again changes nothing),
 #   - a prompt is not written into Orca. The script renders the prompts and compares each with the copy it
-#     kept from the last run; a bot whose prompt changed is named, with the file to paste. The kept copy is
-#     the backup of the previous prompt.
+#     kept (the one you last confirmed pasting); a bot whose prompt differs is named, with the file to paste,
+#     on every run until you run `install.sh --prompts-pasted`, which updates the kept copy.
 missing_bots=""  # bots the steps below found missing in Orca, named once after both steps
 bot_field() {  # file key: the value of a top-level "key: value" line of a bot.yaml, comment removed
   sed -n "s/^$2:[[:space:]]*\([^[:space:]#]*\).*/\1/p" "$1" | head -n 1
 }
 
 orca_setup() {
-  local known projects dir folder yaml bot model_id out src kept prev_note missing="" changed=""
-  local state="${XDG_STATE_HOME:-$HOME/.local/state}/orca-software-factory/prompts"
+  local known projects dir folder yaml bot model_id out src kept prev_note missing="" changed="" pending=""
+  local state="$prompt_state"
   local folders=()
   for entry in "${plugins[@]}"; do folders+=("$ORCA_SKILLS_DIR/${entry%@*}"); done
   for pair in ${git_sources[@]+"${git_sources[@]}"}; do folders+=("$ORCA_SKILLS_DIR/${pair%%=*}"); done
@@ -430,19 +453,23 @@ orca_setup() {
       if [[ -f "$kept" ]] && cmp -s "$kept" "$root/out/$src/SOUL.md"; then
         say "$bot's prompt is unchanged"
       else
-        mkdir -p "$state"
-        if [[ -f "$kept" ]]; then cp "$kept" "$kept.previous"; prev_note=" (the previous one is kept in $kept.previous)"; fi
-        cp "$root/out/$src/SOUL.md" "$kept"
+        if [[ -f "$kept" ]]; then prev_note=" (the one you last confirmed is kept in $kept)"; fi
         changed="$changed $bot"
+        pending="$pending$src: paste $root/out/$src/SOUL.md into $bot in Orca\n"
         say "$bot's prompt changed: paste out/$src/SOUL.md into $bot in Orca$prev_note"
-        printf '%s %s: paste %s into %s in Orca\n' "$(date '+%Y-%m-%d %H:%M')" "$bot" "$kept" "$bot" >> "$state/prompts-to-paste.log"
       fi
     fi
   done
   missing_bots="$missing"
-  if [[ -n "$changed" ]]; then
-    changed="${changed# }"
-    say "prompts to paste: ${changed// /, }. This notice appears once: the next run calls them unchanged. It is also written to $state/prompts-to-paste.log"
+  if (( rendered )); then
+    if [[ -n "$changed" ]]; then
+      mkdir -p "$state"
+      printf '%b' "$pending" > "$state/prompts-to-paste.log"
+      changed="${changed# }"
+      say "prompts to paste: ${changed// /, }. Every run names them until you confirm: after pasting, run ./scripts/install.sh --prompts-pasted (the list is also in $state/prompts-to-paste.log)"
+    else
+      rm -f "$state/prompts-to-paste.log"
+    fi
   fi
 }
 orca_setup

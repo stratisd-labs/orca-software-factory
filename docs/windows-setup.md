@@ -235,7 +235,7 @@ Copy-Item scripts\orca-skill-sync.ps1 $HOME\bin\ -Force
 Copy-Item scripts\orca-worktree-setup.ps1 $HOME\bin\ -Force
 ```
 
-Re-set a bot's model with `orca bot set --bot <name> --model <model id>` (the ids are in `bots\<bot>\bot.yaml` as `model_id`; the table is in [Models](models.md)). Then redo step 6 for any prompt `CHANGELOG.md` says changed, and paste it into that bot. The scheduled tasks pick up the new script file by themselves.
+Re-set a bot's model with `orca bot set --bot <name> --model <model id>` (the ids are in `bots\<bot>\bot.yaml` as `model_id`; the table is in [Models](models.md)). Then redo step 6 for any prompt `CHANGELOG.md` says changed, and paste it into that bot. (Windows has no `install.sh`, so nothing names changed prompts or remembers what you pasted: the `CHANGELOG.md` entries are the list.) The scheduled tasks pick up the new script file by themselves.
 
 **Update the plugins.** On macOS, `install.sh` does this on every run. On Windows you do the same by hand, in a normal PowerShell window (not one opened inside Orca; or clear `CLAUDE_CONFIG_DIR` first, as in step 2):
 

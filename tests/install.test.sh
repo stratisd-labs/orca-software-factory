@@ -28,6 +28,7 @@ call_has() { grep -qxF -- "$1" "$T/calls"; }
 call_lacks() { ! grep -qF -- "$1" "$T/calls"; }
 is_empty_file() { [[ ! -s "$1" ]]; }
 exists() { [[ -e "$1" ]]; }
+not_exists() { [[ ! -e "$1" ]]; }
 absent() { [[ ! -e "$1" ]]; }
 rc_is_zero() { [[ "$RC" == 0 ]]; }
 rc_not_zero() { [[ "$RC" != 0 ]]; }
@@ -165,7 +166,7 @@ run_install() {
     STUB_BOTS="${STUB_BOTS-Planner Coder Reviewer Designer}" STUB_FAIL_ORCA_ADD="${STUB_FAIL_ORCA_ADD:-}" STUB_ORCA_DOWN="${STUB_ORCA_DOWN:-}" STUB_FAIL_REPO_ADD="${STUB_FAIL_REPO_ADD:-}" STUB_FAIL_BOT_SET="${STUB_FAIL_BOT_SET:-}" \
     STUB_FAIL_CLONE="${STUB_FAIL_CLONE:-}" STUB_FAIL_FETCH="${STUB_FAIL_FETCH:-}" \
     STUB_GIT_SHA="${STUB_GIT_SHA:-abc1234}" STUB_GIT_NEW="${STUB_GIT_NEW:-}" STUB_NODE_VERSION="${STUB_NODE_VERSION:-v22.1.0}" \
-    "$T/repo/scripts/install.sh" 2>&1)"
+    "$T/repo/scripts/install.sh" "$@" 2>&1)"
   RC=$?
 }
 
@@ -623,21 +624,33 @@ expect "never adds the parent folder" "orca: $(orca_calls)" orca_lacks "repo add
 expect "sets the Planner's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Planner --model claude-opus-5-5"
 expect "sets the Coder's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Coder --model claude-sonnet-5-5"
 expect "says a prompt changed and which file to paste" "out: $OUT" out_has "Planner's prompt changed: paste out/planner/SOUL.md into Planner"
-expect "a first run does not point to a previous prompt that was never saved" "out: $OUT" not_out_has "previous one is kept"
+expect "a first run does not point to a kept prompt that was never confirmed" "out: $OUT" not_out_has "last confirmed"
 expect "lists the prompts to paste" "out: $OUT" out_has "prompts to paste: Coder, Planner, Reviewer"
-expect "keeps the rendered prompt" "state" exists "$T/home/.local/state/orca-software-factory/prompts/planner.md"
+expect "says how to confirm" "out: $OUT" out_has "run ./scripts/install.sh --prompts-pasted"
+ST="$T/home/.local/state/orca-software-factory/prompts"
+expect "writes the prompts to paste to a log" "log" grep -q "planner: paste .*out/planner/SOUL.md into Planner" "$ST/prompts-to-paste.log"
+expect "does not keep the prompt before it is confirmed" "state" not_exists "$ST/planner.md"
 STUB_BOTS="Planner Coder Reviewer" run_install
+expect "a re-run names the prompts again until they are confirmed" "out: $OUT" out_has "Planner's prompt changed"
 expect "a re-run adds no project again" "out: $OUT" out_has "project agent-skills is already added"
-expect "a re-run says the prompt is unchanged" "out: $OUT" out_has "Planner's prompt is unchanged"
-expect "a re-run lists no prompts to paste" "out: $OUT" not_out_has "prompts to paste"
+expect "the log has each prompt once" "log" test "$(grep -c '^planner:' "$ST/prompts-to-paste.log")" = 1
+STUB_BOTS="Planner Coder Reviewer" run_install --prompts-pasted
+expect "confirming exits 0" "exit $RC: $OUT" rc_is_zero
+expect "confirming says what it recorded" "out: $OUT" out_has "recorded 3 prompt(s) as pasted"
+expect "confirming keeps the pasted prompt" "state" exists "$ST/planner.md"
+expect "confirming clears the log" "state" not_exists "$ST/prompts-to-paste.log"
+STUB_BOTS="Planner Coder Reviewer" run_install
+expect "after confirming, the prompt is unchanged" "out: $OUT" out_has "Planner's prompt is unchanged"
+expect "after confirming, no prompts are listed" "out: $OUT" not_out_has "prompts to paste"
+run_install --prompts-pasted
+expect "confirming with nothing waiting says so" "out: $OUT" out_has "no prompts are waiting"
 echo "a changed line" >> "$T/repo/bots/planner/SOUL.md"
 STUB_BOTS="Planner Coder Reviewer" run_install
-expect "a changed prompt is reported again" "out: $OUT" out_has "Planner's prompt changed"
-expect "and then points to the saved previous prompt" "out: $OUT" out_has "the previous one is kept in"
-expect "the previous prompt is kept" "state" exists "$T/home/.local/state/orca-software-factory/prompts/planner.md.previous"
+expect "a changed prompt is reported" "out: $OUT" out_has "Planner's prompt changed"
+expect "and points to the confirmed prompt" "out: $OUT" out_has "the one you last confirmed is kept in"
 expect "the other prompts stay unchanged" "out: $OUT" out_has "Coder's prompt is unchanged"
-expect "the notice says it appears once and where it is also written" "out: $OUT" out_has "This notice appears once"
-expect "the prompts to paste are also written to a log" "log" grep -q "Planner: paste" "$T/home/.local/state/orca-software-factory/prompts/prompts-to-paste.log"
+run_install --prompts-pasted
+expect "confirming a change keeps the previous prompt" "state" exists "$ST/planner.md.previous"
 rm -rf "$T"
 
 new_sandbox

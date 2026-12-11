@@ -9,7 +9,7 @@ Which model each bot runs, and why.
 | Coder | Sonnet 5.5 | `claude-sonnet-5-5` | Spends most of the tokens, on work a spec has already narrowed down. |
 | Reviewer | Opus 5.5 | `claude-opus-5-5` | Must be at least as strong as the Coder, or it can't catch what the Coder missed. |
 
-Set the model in each bot's settings in Orca. `bots/<bot>/bot.yaml` records the choice.
+On macOS, `install.sh` sets each existing bot's model from `model_id` in `bots/<bot>/bot.yaml`. On Windows, run `orca bot set --bot <name> --model <model id>` with the same ids.
 
 ## The principle
 
