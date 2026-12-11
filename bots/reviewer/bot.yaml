@@ -17,6 +17,7 @@ soul: bots/reviewer/SOUL.md
 skill_sources:
   - ~/orca-skills/mattpocock-skills
   - ~/orca-skills/agent-skills
+  - ~/orca-skills/modern-web-guidance
 
 # GitHub account: GITHUB_REVIEWER_ACCOUNT in config.env. Keep it separate from
 # the Coder's account: GitHub doesn't let an account approve a PR it opened.

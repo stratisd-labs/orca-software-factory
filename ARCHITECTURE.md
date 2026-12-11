@@ -52,15 +52,17 @@ Model choices: the Planner, Designer and Reviewer spend few tokens where a mista
         │
         ▼
      Coder
-  ├─ branch exists? → "Resume or leave?" and stop
-  ├─ push spec-<N>, comment "started"
+  ├─ branch exists with "Designer: design ready"? → continue on it
+  ├─ branch exists without it? → "Resume or leave?" and stop
+  ├─ otherwise push spec-<N>, comment "started"
+  ├─ Modern Web Guidance lookup before a frontend ticket (guide IDs noted)
   ├─ implement (S/M) or implement-spec (L), tdd, affected tests only
-  └─ comment "ready for review at <sha>", @Reviewer
+  └─ comment "ready for review at <sha>" (with the guide IDs), @Reviewer
         │
         ▼
      Reviewer (mode 1)
   ├─ full build and tests locally, code-review against the spec
-  ├─ Playwright video for UI changes
+  ├─ UI changes: no guide IDs = FAIL; each changed screen opened in Chrome DevTools, compared with the design and DESIGN.md, console and performance checked; screenshots (video only if the spec asks)
   ├─ FAIL #1 → @Coder fix → back to Reviewer (new diff only)
   ├─ FAIL #2 → label blocked, tag you, stop
   └─ APPROVED → @Coder
@@ -92,7 +94,7 @@ Labels carry what filters and humans need at a glance:
 | --- | --- | --- |
 | `ready-for-agent` | Planner (via to-spec) | Spec published |
 | `size:S`, `size:M`, `size:L` | Planner | Chooses `implement` or `implement-spec` |
-| `frontend` | Planner, per ticket | The Reviewer records a video |
+| `frontend` | Planner, per ticket | Routes the spec to the Designer; the Coder looks up Modern Web Guidance; the Reviewer checks the screens in Chrome DevTools |
 | `blocked` | Reviewer | Failed review twice; waiting for you |
 
 Because comments carry timestamps, the `Timing:` summary is computed from them, never estimated. The gap between `forwarded` and `started` is worktree setup plus agent start-up.
