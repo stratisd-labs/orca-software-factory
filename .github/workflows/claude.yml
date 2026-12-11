@@ -9,10 +9,17 @@ name: Claude
 # It reads the repo like a local session, replies in a single progress comment, and pushes to a
 # `claude/...` branch with a link to open the PR.
 #
-# This repository is public, so every trigger that carries text from a person (a comment, a review,
-# a new issue) must come from an owner, member or collaborator: that check is in the `if` below and
-# does not rely on the action's own check alone. Assigning and labelling need triage or write access
-# on GitHub already. A PR from a fork is refused before checkout.
+# This repository is public, so two things must be trusted before it runs, and both are checked in the
+# `if` below instead of relying on the action's own check alone:
+#   - the author of the text that triggers it (a comment, a review, a new issue): an owner, member or
+#     collaborator;
+#   - the author of the issue or PR the run is about, on every path (comment, review, label, assignment).
+#     Without this, a collaborator mentioning the account on an outsider's issue would make it read the
+#     outsider's text with write access and the secrets in the job.
+# Assigning and labelling need triage or write access on GitHub already. A PR from a fork is refused
+# before checkout.
+# Still true: the agent reads the whole thread. A comment by an outsider on a thread you trust can steer
+# it, so only summon it on threads where you trust everything written there.
 #
 # Setup (the repo owner does this; see the README): install the Claude GitHub App on the repo
 # (https://github.com/apps/claude) and add ONE of the secrets ANTHROPIC_API_KEY or
@@ -40,23 +47,26 @@ jobs:
     # The CLAUDE_GITHUB_USER guard matters: unset, the mention would be a bare `@`.
     # `@<CLAUDE_GITHUB_USER> review` on a PR belongs to claude-code-review.yml, which has the review rules.
     if: >-
-      (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'claude') ||
+      (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'claude' &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)) ||
       (vars.CLAUDE_GITHUB_USER != '' && (
         (github.event_name == 'issue_comment' &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
           contains(github.event.comment.body, format('@{0}', vars.CLAUDE_GITHUB_USER)) &&
           !(github.event.issue.pull_request && contains(github.event.comment.body, format('@{0} review', vars.CLAUDE_GITHUB_USER)))) ||
         (github.event_name == 'pull_request_review_comment' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
           contains(github.event.comment.body, format('@{0}', vars.CLAUDE_GITHUB_USER))) ||
         (github.event_name == 'pull_request_review' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association) &&
           contains(github.event.review.body, format('@{0}', vars.CLAUDE_GITHUB_USER))) ||
-        (github.event_name == 'issues' && (
+        (github.event_name == 'issues' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) && (
           (github.event.action == 'opened' &&
-            contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) &&
             (contains(github.event.issue.body, format('@{0}', vars.CLAUDE_GITHUB_USER)) || contains(github.event.issue.title, format('@{0}', vars.CLAUDE_GITHUB_USER)))) ||
           (github.event.action == 'assigned' && github.event.assignee.login == vars.CLAUDE_GITHUB_USER)
         ))

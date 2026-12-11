@@ -46,8 +46,14 @@ expect "the review workflow's checkout keeps no credentials" has "$review" 'pers
 expect "the agent checks the association of an issue comment" has "$agent" 'github\.event\.comment\.author_association'
 expect "the agent checks the association of a review" has "$agent" 'github\.event\.review\.author_association'
 expect "the agent checks the association of a new issue's author" has "$agent" 'github\.event\.issue\.author_association'
-expect "the agent has one association check for each of its four text triggers" \
-  test "$(count "$agent" 'contains\(fromJSON\(.\["OWNER","MEMBER","COLLABORATOR"\].\), github\.event\.(comment|review|issue)\.author_association\)')" = 4
+expect "the agent checks who wrote the triggering comment (issue and review comments) and review" \
+  test "$(count "$agent" 'contains\(fromJSON\(.\["OWNER","MEMBER","COLLABORATOR"\].\), github\.event\.(comment|review)\.author_association\)')" = 3
+expect "the agent requires a trusted issue author on the issue, comment, label and assignment paths" \
+  test "$(count "$agent" 'contains\(fromJSON\(.\["OWNER","MEMBER","COLLABORATOR"\].\), github\.event\.issue\.author_association\)')" = 3
+expect "the agent requires a trusted PR author on the review and review-comment paths" \
+  test "$(count "$agent" 'contains\(fromJSON\(.\["OWNER","MEMBER","COLLABORATOR"\].\), github\.event\.pull_request\.author_association\)')" = 2
+expect "the label path also requires a trusted issue author" \
+  test "$(grep -A1 "label.name == 'claude'" "$agent" | grep -c 'issue\.author_association')" = 1
 expect "the agent limits review events to PRs from this repo" \
   test "$(count "$agent" 'head\.repo\.full_name == github\.repository')" = 2
 expect "the agent refuses a fork PR's comment before the checkout" \
