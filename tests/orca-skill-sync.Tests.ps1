@@ -247,7 +247,9 @@ Test-Case 'a failed update keeps the old mirror and exits 0 with a warning' {
   $r = Invoke-GitSync $w $url
   Assert-Equal $r.ExitCode 0 "exit code (stderr: $($r.Err))"
   Assert-Equal ((Get-Skills $w) -join ',') 'one' 'the old mirror is still there'
-  Assert-Match ($r.Out + $r.Err) 'could not update .*; keeping what is already downloaded' 'warning'
+  # Windows PowerShell 5.1 wraps long warning lines, so compare the text with whitespace collapsed.
+  $text = ($r.Out + ' ' + $r.Err) -replace '\s+', ' '
+  Assert-Match $text 'could not update \S+; keeping what is already downloaded' 'warning'
 }
 
 Test-Case 'a first download that fails exits non-zero, says so and leaves nothing behind' {
