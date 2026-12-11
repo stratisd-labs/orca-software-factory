@@ -5,6 +5,7 @@ Which model each bot runs, and why.
 | Bot | Model | Model ID | Why |
 | --- | --- | --- | --- |
 | Planner | Opus 5.5 | `claude-opus-5-5` | Few tokens, high leverage. A wrong spec wastes every run after it. |
+| Designer | Opus 5.5 | `claude-opus-5-5` | A design is upstream of the whole build: a wrong screen is rebuilt by the Coder and re-reviewed. It writes no production code, so few tokens. |
 | Coder | Sonnet 5.5 | `claude-sonnet-5-5` | Spends most of the tokens, on work a spec has already narrowed down. |
 | Reviewer | Opus 5.5 | `claude-opus-5-5` | Must be at least as strong as the Coder, or it can't catch what the Coder missed. |
 
@@ -12,7 +13,7 @@ Set the model in each bot's settings in Orca. `bots/<bot>/bot.yaml` records the 
 
 ## The principle
 
-Spend the strong model where a mistake is expensive and the token count is low: deciding what to build (Planner) and deciding whether it's right (Reviewer). Spend the faster model where the volume is: writing the code to a spec that already says what done looks like.
+Spend the strong model where a mistake is expensive and the token count is low: deciding what to build (Planner), deciding how it looks (Designer) and deciding whether it's right (Reviewer). Spend the faster model where the volume is: writing the code to a spec that already says what done looks like.
 
 A Reviewer on a different model from the Coder is also a more independent check. The same model tends to miss the same things it got wrong.
 
@@ -22,11 +23,13 @@ A Reviewer on a different model from the Coder is also a more independent check.
 
 **Reviewer.** Never below the Coder's model. If you ever move the Coder to Opus 5.5 for good, the Reviewer stays on Opus 5.5 too.
 
+**Designer.** Keep it on Opus 5.5. Its output is cheap to produce and expensive to get wrong, and you approve every design in the room before the Coder starts.
+
 **Planner.** Keep it on the strongest model you use day to day. Grilling quality decides everything downstream.
 
 ## Models not used here
 
-**Haiku 5.5.** Too light for any of these three roles. A good fit for a later, narrow bot: triaging incoming issues, watching CI, summarising a room.
+**Haiku 5.5.** Too light for any of these four roles. A good fit for a later, narrow bot: triaging incoming issues, watching CI, summarising a room.
 
 **Fable 5.2.** Not needed for day-to-day work. Worth it for a one-off architecture session, run by you rather than a bot.
 

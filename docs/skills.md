@@ -8,6 +8,9 @@ Which skills each bot uses, which it must never use, and why.
 | --- | --- | --- |
 | [mattpocock/skills](https://github.com/mattpocock/skills) | Plugin `mattpocock-skills@claude-plugins-official` | `~/orca-skills/mattpocock-skills`, mirrored hourly |
 | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | Plugin `agent-skills@addy-agent-skills` | `~/orca-skills/agent-skills`, mirrored hourly |
+| [google-gemini/demolab](https://github.com/google-gemini/demolab) | Plugin `demolab@demolab` (Gemini's `gemini-frontend-design`) | `~/orca-skills/demolab`, mirrored hourly |
+| Modern Web Guidance | Plugin `modern-web-guidance@googlechrome` | `~/orca-skills/modern-web-guidance`, mirrored hourly |
+| [google-labs-code/stitch-skills](https://github.com/google-labs-code/stitch-skills) | A public git repository, not a plugin | `~/orca-skills/stitch-skills`, mirrored hourly from its newest commit |
 | The project's own skills | Each repo's `.claude/skills/` (and `.agents/skills/`) | The worktree: workers run inside the repo |
 
 mattpocock runs the pipeline: grilling, spec, tickets, implement, TDD, code review. addyosmani fills what mattpocock lacks: frontend engineering, working from official framework docs, accessibility, security. The repo's own skills hold that project's conventions and win over both plugins when they conflict.
@@ -27,6 +30,20 @@ Every bot can see every mirrored skill. What a bot actually uses is decided by i
 **Never:** `implement`, `implement-spec`, `tdd`, `interview-me`, `spec-driven-development`, any review skill.
 
 **No repo skills.** Repo skills describe how to write code, and the Planner writes no code. It reads the repo's `CLAUDE.md`, `GLOSSARY.md` and ADRs instead. Put any constraint that affects scope (a bundle-size budget, a browser to support, an API not to touch) in one of those files, not only in a skill, or the Planner won't see it.
+
+## Designer
+
+| Use | When |
+| --- | --- |
+| `modern-web-guidance` | Always, as a required numbered step before any design. The guide IDs go in its report. |
+| `gemini-frontend-design` | Builds the clickable HTML prototype when no Stitch key is set. |
+| Stitch's design skills | `extract-design-md` extracts `DESIGN.md` from code or a live site, `generate-design` makes the screens in Stitch when a key is set. |
+| `npx @google/design.md lint DESIGN.md` | Lints `DESIGN.md` (a command, not a skill; needs Node.js 22 or newer). |
+| The repo's own skills | Always, for UI conventions. |
+
+**Never:** grilling skills, review skills, `implement`, `implement-spec`, `tdd`, or any skill that writes production code. It links only `demolab`, `modern-web-guidance` and `stitch-skills`, not `agent-skills` or `mattpocock-skills`.
+
+**Why the lookup is a numbered step.** Claude skips Modern Web Guidance two times out of three when it is only offered as a skill. A numbered step in the prompt that fails the run when skipped is how the factory enforces it.
 
 ## Coder
 

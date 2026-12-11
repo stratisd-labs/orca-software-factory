@@ -4,7 +4,7 @@ How the factory is put together, where its state lives, and how it fails. For se
 
 ## In one paragraph
 
-Three Claude Code bots in Orca share a group room per project. You start a task by mentioning the Planner. Each bot finishes its step by mentioning the next one, and records the step as a comment on the spec issue in GitHub. Code is built and reviewed on a branch before any pull request exists; CI and your merge are the last gates. GitHub is the record; the room is only where the conversation happens.
+Four Claude Code bots in Orca share a group room per project. You start a task by mentioning the Planner. Each bot finishes its step by mentioning the next one, and records the step as a comment on the spec issue in GitHub. Code is built and reviewed on a branch before any pull request exists; CI and your merge are the last gates. GitHub is the record; the room is only where the conversation happens.
 
 This is a supervised pipeline, not yet an autonomous factory: you start every task, decide every hand-off from planning to building, and merge every PR. [Toward a real factory](#toward-a-real-factory) lists what would change that.
 
@@ -13,7 +13,7 @@ This is a supervised pipeline, not yet an autonomous factory: you start every ta
 | Component | Role | Product |
 | --- | --- | --- |
 | Orchestrator | Runs the bots, routes `@mentions` between them, creates worktrees for their workers | Orca (group rooms, bots, workers) |
-| Bots | Planner, Coder, Reviewer: one prompt (`SOUL.md`), one model and a set of linked skills each | Orca bots running Claude Code |
+| Bots | Planner, Designer, Coder, Reviewer: one prompt (`SOUL.md`), one model and a set of linked skills each | Orca bots running Claude Code |
 | Workers | Claude Code sessions a bot starts in their own git worktree to change code | Orca workers |
 | Ticket tracker | Specs and tickets, the hand-off record, labels | GitHub Issues |
 | Git host | Branches, PRs, reviews | GitHub |
@@ -26,10 +26,11 @@ This is a supervised pipeline, not yet an autonomous factory: you start every ta
 | Bot | Model | Input | Output | Waits for you |
 | --- | --- | --- | --- | --- |
 | Planner | Opus 5.5 | Your request in the room | Spec + tickets on GitHub, using the repo's issue templates | During grilling, and before every hand-off |
+| Designer | Opus 5.5 | A spec with a UI ticket | `DESIGN.md`, a design folder (Stitch screens or an HTML prototype) and screenshots on branch `spec-<N>`, after you approve | Always: you approve every design |
 | Coder | Sonnet 5.5 | A spec issue and its size | Branch `spec-<N>`, then a PR after approval | Only when the spec is unclear or a branch already exists |
 | Reviewer | Opus 5.5 | Mode 1: a branch from the Coder. Mode 2: any PR link | Mode 1: verdict in the room and on the spec. Mode 2: a GitHub review | Mode 2: for your verdict |
 
-Model choices: the Planner and Reviewer spend few tokens where a mistake is expensive, so they get the stronger model. The Coder spends most of the tokens, so it runs on Sonnet; a task that fails twice on something genuinely hard can be rerun on Opus. The Reviewer must be at least as strong as the Coder, or it can't catch what the Coder missed. See [docs/models.md](docs/models.md).
+Model choices: the Planner, Designer and Reviewer spend few tokens where a mistake is expensive, so they get the stronger model. The Coder spends most of the tokens, so it runs on Sonnet; a task that fails twice on something genuinely hard can be rerun on Opus. The Reviewer must be at least as strong as the Coder, or it can't catch what the Coder missed. See [docs/models.md](docs/models.md).
 
 ## Flow
 
@@ -41,6 +42,14 @@ Model choices: the Planner and Reviewer spend few tokens where a mistake is expe
   ├─ to-spec, to-tickets → GitHub Issues
   └─ "Spec #N ready, size S. Forward or leave?" ◀── you decide
         │ forward
+        ▼
+     Designer (only for a spec with a UI ticket)
+  ├─ push spec-<N>, DESIGN.md extracted or updated and linted
+  ├─ Modern Web Guidance lookup (guide IDs listed)
+  ├─ Stitch screens, or a clickable HTML prototype without a key
+  ├─ "Approve the design, or what should change?"  ◀── you decide
+  └─ "Designer: design ready at <sha>", @Coder
+        │
         ▼
      Coder
   ├─ branch exists? → "Resume or leave?" and stop

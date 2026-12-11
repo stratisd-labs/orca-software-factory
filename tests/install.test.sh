@@ -549,7 +549,7 @@ cache_all
 STUB_BOTS="Planner Coder" run_install
 expect "skips a bot that does not exist and registers nothing" "orca: $(orca_calls)" orca_lacks "tools add"
 expect "says which bots to create and to run install.sh again" "out: $OUT" \
-  out_has "bots not created in Orca yet: Reviewer, Designer. Create them, then run ./scripts/install.sh again"
+  out_has "bots not created in Orca yet: Designer, Reviewer. Create them, then run ./scripts/install.sh again"
 expect "still succeeds" "exit $RC: $OUT" rc_is_zero
 rm -rf "$T"
 
@@ -636,13 +636,22 @@ expect "a changed prompt is reported again" "out: $OUT" out_has "Planner's promp
 expect "and then points to the saved previous prompt" "out: $OUT" out_has "the previous one is kept in"
 expect "the previous prompt is kept" "state" exists "$T/home/.local/state/orca-software-factory/prompts/planner.md.previous"
 expect "the other prompts stay unchanged" "out: $OUT" out_has "Coder's prompt is unchanged"
+expect "the notice says it appears once and where it is also written" "out: $OUT" out_has "This notice appears once"
+expect "the prompts to paste are also written to a log" "log" grep -q "Planner: paste" "$T/home/.local/state/orca-software-factory/prompts/prompts-to-paste.log"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+sed -i.bak 's/^GITHUB_REVIEWER_ACCOUNT=.*/GITHUB_REVIEWER_ACCOUNT=/' "$T/repo/config.env"
+STUB_BOTS="Planner Coder Reviewer" run_install
+expect "a failed render says why" "out: $OUT" out_has "Its last line: render-souls: set GITHUB_REVIEWER_ACCOUNT in config.env"
 rm -rf "$T"
 
 new_sandbox
 cache_all
 STUB_BOTS="Planner" run_install
 expect "sets the model only of bots that exist" "orca: $(orca_calls)" orca_lacks "bot set --bot Coder"
-expect "names the missing bots" "out: $OUT" out_has "bots not created in Orca yet: Coder, Reviewer."
+expect "names the missing bots" "out: $OUT" out_has "bots not created in Orca yet: Coder, Designer, Reviewer."
 expect "names them in one line only" "count $(grep -c "bots not created in Orca yet" <<< "$OUT")" test "$(grep -c "bots not created in Orca yet" <<< "$OUT")" = 1
 expect "still succeeds" "exit $RC: $OUT" rc_is_zero
 rm -rf "$T"

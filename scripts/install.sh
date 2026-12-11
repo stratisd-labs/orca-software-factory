@@ -405,9 +405,9 @@ orca_setup() {
   done
 
   # Prompts are rendered once for all bots; a failed render only skips the prompt step.
-  local rendered=0
-  if "$root/scripts/render-souls.sh" >/dev/null 2>&1; then rendered=1
-  else say "warning: ./scripts/render-souls.sh failed (check config.env), so prompts were not compared"; fi
+  local rendered=0 render_out
+  if render_out="$("$root/scripts/render-souls.sh" 2>&1)"; then rendered=1
+  else say "warning: ./scripts/render-souls.sh failed (check config.env), so prompts were not compared. Its last line: $(printf '%s\n' "$render_out" | tail -n 1)"; fi
 
   for yaml in "$root"/bots/*/bot.yaml; do
     dir="$(dirname "$yaml")"; src="$(basename "$dir")"
@@ -435,13 +435,14 @@ orca_setup() {
         cp "$root/out/$src/SOUL.md" "$kept"
         changed="$changed $bot"
         say "$bot's prompt changed: paste out/$src/SOUL.md into $bot in Orca$prev_note"
+        printf '%s %s: paste %s into %s in Orca\n' "$(date '+%Y-%m-%d %H:%M')" "$bot" "$kept" "$bot" >> "$state/prompts-to-paste.log"
       fi
     fi
   done
   missing_bots="$missing"
   if [[ -n "$changed" ]]; then
     changed="${changed# }"
-    say "prompts to paste: ${changed// /, }"
+    say "prompts to paste: ${changed// /, }. This notice appears once: the next run calls them unchanged. It is also written to $state/prompts-to-paste.log"
   fi
 }
 orca_setup

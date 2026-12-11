@@ -133,4 +133,31 @@ Test-Case 'the CHANGELOG notes Windows support' {
   Assert-Match $changelog 'Windows support' 'entry'
 }
 
+Test-Case 'every bot folder is in the README and the guide, with its prompt and settings' {
+  foreach ($dir in Get-ChildItem -LiteralPath (Join-Path $repo 'bots') -Directory) {
+    Assert-True (Test-Path -LiteralPath (Join-Path $dir.FullName 'SOUL.md')) "$($dir.Name) has no SOUL.md"
+    Assert-True (Test-Path -LiteralPath (Join-Path $dir.FullName 'bot.yaml')) "$($dir.Name) has no bot.yaml"
+    $name = (Get-Culture).TextInfo.ToTitleCase($dir.Name)
+    Assert-True ($readme.Contains('`' + $name + '`')) "$name is not in the README bot steps"
+    Assert-True ($guide.Contains('`' + $name + '`')) "$name is not in the Windows guide"
+  }
+}
+
+Test-Case 'the Designer links its three skill folders and is not linked to the plugin skills' {
+  $yaml = [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') 'designer') 'bot.yaml'))
+  foreach ($folder in @('demolab', 'modern-web-guidance', 'stitch-skills')) {
+    Assert-True ($yaml.Contains("~/orca-skills/$folder")) "bot.yaml does not link $folder"
+    Assert-True ($readme -match ('`Designer`[^\n]*`' + $folder + '`')) "README table does not link $folder to the Designer"
+    Assert-True ($guide -match ('`Designer`[^\n]*`' + $folder + '`')) "guide table does not link $folder to the Designer"
+  }
+  Assert-True (-not ($yaml -match '(?m)^\s*-\s*~/orca-skills/(agent-skills|mattpocock-skills)')) 'the Designer must not link agent-skills or mattpocock-skills'
+}
+
+Test-Case 'the Designer prompt has the required steps' {
+  $soul = [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') 'designer') 'SOUL.md'))
+  foreach ($needle in @('never write production code', 'DESIGN.md', 'Modern Web Guidance', 'guide IDs', 'Approve the design, or what should change?', 'Designer: design ready at <sha>', '@Coder implement spec #<issue> (size <S/M/L>)')) {
+    Assert-True ($soul.Contains($needle)) "the Designer prompt lacks: $needle"
+  }
+}
+
 Complete-Tests

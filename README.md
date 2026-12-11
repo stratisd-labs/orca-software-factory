@@ -27,6 +27,8 @@ You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
 
 Every step leaves a comment on the spec issue, so the issue is the record of where a task stands. Bots read it to resume after a crash, and the Coder posts a timing summary from those timestamps when it opens the PR.
 
+A fourth bot, the **Designer**, sits between the Planner and the Coder for specs with a UI ticket. It writes or updates `DESIGN.md`, looks up Modern Web Guidance, designs the screens (in Stitch when you set a key, otherwise as a clickable HTML prototype on the branch), and hands to the Coder only after you approve the design. It never writes production code. Create it as described in step 5. The Planner forwards UI specs to it once the routing change lands (spec #28, ticket #31); until then, mention `@Designer design spec #<issue>` yourself.
+
 The Reviewer has a second mode: give it any PR link and it reviews someone else's work, shows you the evidence, and submits the review only after you choose approve, request changes or comment.
 
 Why it's built this way, and how it fails, is in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -69,7 +71,7 @@ This:
 - starts an hourly launchd job per plugin and per git source that mirrors its skills into `~/orca-skills/<name>/.claude/skills`
 - warns, without stopping, if Node.js 22 or newer isn't installed: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need it
 - never prints `STITCH_API_KEY`, the optional Stitch key in `config.env`: it only says whether one is set
-- sets up Orca for the bots that **already exist** there: it adds each skill folder as a project, sets each bot's model from its `bots/<bot>/bot.yaml` (`model_id`), registers the bots' MCP servers, and renders the prompts and names each bot whose prompt changed since the last run (Orca's command line can't write a prompt, so you paste it). Bots you haven't created yet are skipped and named. Without Orca's command line it warns, lists these steps for you to do by hand, and carries on
+- sets up Orca for the bots that **already exist** there: it adds each skill folder as a project, sets each bot's model from its `bots/<bot>/bot.yaml` (`model_id`), registers the bots' MCP servers, and renders the prompts and names each bot whose prompt changed since the last run (Orca's command line can't write a prompt, so you paste it). **It names a changed prompt only once**: the next run calls it unchanged even if you didn't paste it, so paste it right away. The names are also appended to `~/.local/state/orca-software-factory/prompts/prompts-to-paste.log`. Bots you haven't created yet are skipped and named. Without Orca's command line it warns, lists these steps for you to do by hand, and carries on
 
 **The order is: run `install.sh`, create the bots by hand, run `install.sh` again, paste the prompts it names, then link each bot's skill folders by hand.** Creating the bots, pasting the prompts it names and linking their skill folders are the only Orca steps the script can't do.
 
@@ -93,10 +95,11 @@ Orca can only link a **project** to a bot as a skill source, so each mirrored sk
 
 1. In Orca, add `~/orca-skills/mattpocock-skills` as a project, the same way you add any local folder.
 2. Add `~/orca-skills/agent-skills` as a second, separate project.
+3. For the Designer, add `~/orca-skills/demolab`, `~/orca-skills/modern-web-guidance` and `~/orca-skills/stitch-skills` the same way, each as its own project.
 
-Or from a terminal: `orca repo add --path ~/orca-skills/mattpocock-skills`, then the same for `agent-skills`.
+Or from a terminal: `orca repo add --path ~/orca-skills/mattpocock-skills`, then the same for each other folder.
 
-- **Add the two plugin folders, not `~/orca-skills` itself.** The parent folder has no `.claude/skills` of its own, so linking it gives a bot nothing.
+- **Add each skill folder, not `~/orca-skills` itself.** The parent folder has no `.claude/skills` of its own, so linking it gives a bot nothing.
 - **They need no Setup Script and no room.** They are not code projects.
 - **Never edit them.** The hourly sync overwrites their contents.
 
@@ -106,7 +109,7 @@ Or from a terminal: `orca repo add --path ~/orca-skills/mattpocock-skills`, then
 
 Create one bot per folder in `bots/`. Do these four steps for each bot, in order.
 
-1. **Create the bot** with its exact name: `Planner`, `Coder` or `Reviewer`. The prompts hand work to each other by `@name`.
+1. **Create the bot** with its exact name: `Planner`, `Designer`, `Coder` or `Reviewer`. The prompts hand work to each other by `@name`.
 2. **Set the agent and model** from the table below.
 3. **Paste the prompt.** Paste `out/<bot>/SOUL.md` as the bot's description, then check that the bot's own `SOUL.md` in Orca holds the full prompt. `bots/<bot>/bot.yaml` records the same settings for reference.
 4. **Link its skill projects** from the table below: the projects you added in step 4.
@@ -114,16 +117,20 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 | Bot | Agent | Model | Skill projects to link |
 | --- | --- | --- | --- |
 | `Planner` | Claude Code | Opus 5.5 | `mattpocock-skills` |
+| `Designer` | Claude Code | Opus 5.5 | `demolab`, `modern-web-guidance`, `stitch-skills` |
 | `Coder` | Claude Code | Sonnet 5.5 | `mattpocock-skills`, `agent-skills` |
 | `Reviewer` | Claude Code | Opus 5.5 | `mattpocock-skills`, `agent-skills` |
 
-> **Do not link `agent-skills` to the Planner.** Its prompt forbids those skills, and a Planner that sees them is set up wrongly.
+> **Do not link `agent-skills` to the Planner or the Designer.** Their prompts forbid those skills, and a bot that sees them is set up wrongly. The Designer gets only `demolab`, `modern-web-guidance` and `stitch-skills`, no `mattpocock-skills` either.
+
+**The Designer's MCP servers.** The Designer designs in Stitch through an MCP server, and only when you set `STITCH_API_KEY` in `config.env`. Without a key it builds a clickable HTML prototype instead, so the key is optional. `./scripts/install.sh` registers the Stitch server on the Designer (and Chrome DevTools on the Reviewer) once both bots exist, so create the bots, then run `./scripts/install.sh` again. If it can't register a server, it prints the manual command.
 
 **Check what each bot can see.** In each bot's chat, ask: `List the skills you can use.` and compare:
 
 | Bot | Should report as usable |
 | --- | --- |
 | `Planner` | `grilling`, `domain-modeling`, `codebase-design`, `prototype` |
+| `Designer` | `gemini-frontend-design`, `modern-web-guidance`, and Stitch's design skills (for example `extract-design-md`, `generate-design`) |
 | `Coder` | `tdd`, `diagnosing-bugs`, `codebase-design`, `pr`, `frontend-ui-engineering`, `source-driven-development` |
 | `Reviewer` | `code-review`, `security-and-hardening`, `accessibility-engineering` |
 
@@ -140,10 +147,10 @@ Each run prints one line per server: registered, updated (the command in `config
 
 ### 6. Add each project
 
-A room is per **project**, not per repo. The same three bots serve every room.
+A room is per **project**, not per repo. The same four bots serve every room.
 
 1. In Orca, add each of the project's repos and set each one's **Setup Script** to `scripts/worktree-setup.sh`.
-2. Create one group room named `<project> build` and add `Planner`, `Coder` and `Reviewer`.
+2. Create one group room named `<project> build` and add `Planner`, `Designer`, `Coder` and `Reviewer`.
 
 **Single-repo project.** The project and the repo share a name, for example `my-project build` for the repo `my-project`. Issues are written `#42`, branches `spec-42`.
 
@@ -268,7 +275,7 @@ Paste into each bot the `out/<bot>/SOUL.md` that `install.sh` named as changed. 
 - It refreshes the plugins' marketplaces, installs plugins that are missing and updates installed ones to their latest version. It also updates the download of each git source (Stitch's skills) to its newest commit; a failed update only warns and keeps the skills it has. For each plugin it says whether it was installed, updated from one version to another, or already up to date.
 - It mirrors the newest version into the bots' skill folders in the same run, so you don't wait for the hourly sync.
 - If an update fails (you are offline, for example), it prints a warning, keeps the version you have and carries on. It never answers a confirmation prompt for you: an update that needs one counts as failed, and the warning shows the command to run by hand.
-- It also sets each existing bot's model, adds missing skill projects, and names the bots whose prompt changed since the last run, so re-running it updates models and tells you which prompts to paste. The previous rendered prompt is kept in `~/.local/state/orca-software-factory/prompts/<bot>.md.previous`.
+- It also sets each existing bot's model, adds missing skill projects, and names the bots whose prompt changed since the last run, so re-running it updates models and tells you which prompts to paste (once; see the log `prompts-to-paste.log` in the same folder). The previous rendered prompt is kept in `~/.local/state/orca-software-factory/prompts/<bot>.md.previous`.
 - It stops the hourly sync job of any plugin you removed from `SKILL_PLUGINS`. The plugin and its mirrored skill folder stay in place.
 
 The hourly sync still carries any plugin update you make yourself through Claude Code to the bots. When a bot suddenly behaves differently, check the plugins' recent changes before your prompts.
