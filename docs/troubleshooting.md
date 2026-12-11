@@ -133,6 +133,15 @@ Press **Stop** in the room. Orca puts no limit on hand-offs; the one-fix-round r
 **The Planner hands off without asking**
 Its prompt lost the "Always ask this, every time" line, or the request read like an order to build. Re-render and paste its prompt.
 
+**The Designer stops with "Modern Web Guidance is missing"**
+Its prompt makes the lookup a required step, so it stops when it can't do it. Check that `modern-web-guidance` is linked to the Designer (`~/orca-skills/modern-web-guidance/.claude/skills` has skills) and that Node.js 22 or newer is installed.
+
+**The Designer builds an HTML prototype, not Stitch screens**
+No Stitch key is configured, so it fell back, as designed. Set `STITCH_API_KEY` in `config.env`, create the Designer in Orca and run `./scripts/install.sh` again so the Stitch server is registered, then ask it to redo the screens.
+
+**The Designer hands off before you approved**
+Its prompt lost the "Hand off only after an explicit approval" rule. Re-render and paste its prompt.
+
 **The Coder says the spec is already started**
 Branch `spec-<N>` exists. Answer `resume` to continue it, or `leave` if another run owns it.
 

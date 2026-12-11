@@ -1,0 +1,28 @@
+# Reference for creating this bot in Orca. Orca doesn't read this file:
+# copy these settings into the New bot dialog and the bot's settings.
+
+name: Designer                # exact: the other prompts @mention this name
+agent: Claude Code
+model: Opus 5.5               # claude-opus-5-5; a design is upstream of the whole build
+computer: your own computer, Mac or Windows
+
+# Prompt: render with ./scripts/render-souls.sh, then paste out/designer/SOUL.md
+# (or ./scripts/render-souls.sh --copy designer).
+soul: bots/designer/SOUL.md
+
+# Skill sources to link (created by ./scripts/install.sh).
+# Not agent-skills or mattpocock-skills: the Designer's prompt forbids them.
+skill_sources:
+  - ~/orca-skills/demolab
+  - ~/orca-skills/modern-web-guidance
+  - ~/orca-skills/stitch-skills
+
+# MCP servers: ./scripts/install.sh registers Stitch (only when STITCH_API_KEY
+# is set in config.env) once the bot exists in Orca.
+
+# GitHub account: GITHUB_DEFAULT_ACCOUNT in config.env, like the Planner and Coder.
+
+rooms: every "<project> build" room
+
+# Starts work when: the Planner posts "@Designer design spec #N" (wired in ticket #31)
+# Hands off to: Coder ("@Coder implement spec #N"), only after you approve the design.

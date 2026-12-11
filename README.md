@@ -27,6 +27,8 @@ You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
 
 Every step leaves a comment on the spec issue, so the issue is the record of where a task stands. Bots read it to resume after a crash, and the Coder posts a timing summary from those timestamps when it opens the PR.
 
+A fourth bot, the **Designer**, sits between the Planner and the Coder for specs with a UI ticket. It writes or updates `DESIGN.md`, looks up Modern Web Guidance, designs the screens (in Stitch when you set a key, otherwise as a clickable HTML prototype on the branch), and hands to the Coder only after you approve the design. It never writes production code. Create it as described in step 5. The Planner forwards UI specs to it once the routing change lands (spec #28, ticket #31); until then, mention `@Designer design spec #<issue>` yourself.
+
 The Reviewer has a second mode: give it any PR link and it reviews someone else's work, shows you the evidence, and submits the review only after you choose approve, request changes or comment.
 
 Why it's built this way, and how it fails, is in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -90,10 +92,11 @@ Orca can only link a **project** to a bot as a skill source, so each mirrored sk
 
 1. In Orca, add `~/orca-skills/mattpocock-skills` as a project, the same way you add any local folder.
 2. Add `~/orca-skills/agent-skills` as a second, separate project.
+3. For the Designer, add `~/orca-skills/demolab`, `~/orca-skills/modern-web-guidance` and `~/orca-skills/stitch-skills` the same way, each as its own project.
 
-Or from a terminal: `orca repo add --path ~/orca-skills/mattpocock-skills`, then the same for `agent-skills`.
+Or from a terminal: `orca repo add --path ~/orca-skills/mattpocock-skills`, then the same for each other folder.
 
-- **Add the two plugin folders, not `~/orca-skills` itself.** The parent folder has no `.claude/skills` of its own, so linking it gives a bot nothing.
+- **Add each skill folder, not `~/orca-skills` itself.** The parent folder has no `.claude/skills` of its own, so linking it gives a bot nothing.
 - **They need no Setup Script and no room.** They are not code projects.
 - **Never edit them.** The hourly sync overwrites their contents.
 
@@ -103,7 +106,7 @@ Or from a terminal: `orca repo add --path ~/orca-skills/mattpocock-skills`, then
 
 Create one bot per folder in `bots/`. Do these four steps for each bot, in order.
 
-1. **Create the bot** with its exact name: `Planner`, `Coder` or `Reviewer`. The prompts hand work to each other by `@name`.
+1. **Create the bot** with its exact name: `Planner`, `Designer`, `Coder` or `Reviewer`. The prompts hand work to each other by `@name`.
 2. **Set the agent and model** from the table below.
 3. **Paste the prompt.** Paste `out/<bot>/SOUL.md` as the bot's description, then check that the bot's own `SOUL.md` in Orca holds the full prompt. `bots/<bot>/bot.yaml` records the same settings for reference.
 4. **Link its skill projects** from the table below: the projects you added in step 4.
@@ -111,16 +114,20 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 | Bot | Agent | Model | Skill projects to link |
 | --- | --- | --- | --- |
 | `Planner` | Claude Code | Opus 5.5 | `mattpocock-skills` |
+| `Designer` | Claude Code | Opus 5.5 | `demolab`, `modern-web-guidance`, `stitch-skills` |
 | `Coder` | Claude Code | Sonnet 5.5 | `mattpocock-skills`, `agent-skills` |
 | `Reviewer` | Claude Code | Opus 5.5 | `mattpocock-skills`, `agent-skills` |
 
-> **Do not link `agent-skills` to the Planner.** Its prompt forbids those skills, and a Planner that sees them is set up wrongly.
+> **Do not link `agent-skills` to the Planner or the Designer.** Their prompts forbid those skills, and a bot that sees them is set up wrongly. The Designer gets only `demolab`, `modern-web-guidance` and `stitch-skills`, no `mattpocock-skills` either.
+
+**The Designer's MCP servers.** The Designer designs in Stitch through an MCP server, and only when you set `STITCH_API_KEY` in `config.env`. Without a key it builds a clickable HTML prototype instead, so the key is optional. `./scripts/install.sh` registers the Stitch server on the Designer (and Chrome DevTools on the Reviewer) once both bots exist, so create the bots, then run `./scripts/install.sh` again. If it can't register a server, it prints the manual command.
 
 **Check what each bot can see.** In each bot's chat, ask: `List the skills you can use.` and compare:
 
 | Bot | Should report as usable |
 | --- | --- |
 | `Planner` | `grilling`, `domain-modeling`, `codebase-design`, `prototype` |
+| `Designer` | `frontend-design`, `modern-web-guidance`, and Stitch's design skills (for example `design-md`) |
 | `Coder` | `tdd`, `diagnosing-bugs`, `codebase-design`, `pr`, `frontend-ui-engineering`, `source-driven-development` |
 | `Reviewer` | `code-review`, `security-and-hardening`, `accessibility-engineering` |
 
@@ -128,10 +135,10 @@ Some skills show as linked but can't be started by the bot itself: they only sta
 
 ### 6. Add each project
 
-A room is per **project**, not per repo. The same three bots serve every room.
+A room is per **project**, not per repo. The same four bots serve every room.
 
 1. In Orca, add each of the project's repos and set each one's **Setup Script** to `scripts/worktree-setup.sh`.
-2. Create one group room named `<project> build` and add `Planner`, `Coder` and `Reviewer`.
+2. Create one group room named `<project> build` and add `Planner`, `Designer`, `Coder` and `Reviewer`.
 
 **Single-repo project.** The project and the repo share a name, for example `my-project build` for the repo `my-project`. Issues are written `#42`, branches `spec-42`.
 
