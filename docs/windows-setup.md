@@ -187,6 +187,7 @@ For the Designer, add `demolab`, `modern-web-guidance` and `stitch-skills` the s
 Follow [README step 5](../README.md#5-create-the-bots-in-orca) for the three bots: the same four steps (create with the exact name, set agent and model, paste the prompt, link the skill projects), the same warning not to link `agent-skills` to the Planner, and the same skills check. Differences on Windows:
 
 - **Prompt:** paste the filled-in copy from step 6, not `out\<bot>\SOUL.md`.
+- **Model:** there is no `install.sh` on Windows, so set each bot's model by hand once the bot exists, with `orca bot set --bot <name> --model <model id>`. The ids are in `bots\<bot>\bot.yaml` as `model_id` (`Planner` `claude-opus-5-5`, `Coder` `claude-sonnet-5-5`, `Reviewer` `claude-opus-5-5`); the table is in [Models](models.md).
 - **Skill projects to link** are the two you added in step 7:
 
   | Bot | Link |

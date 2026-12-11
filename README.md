@@ -71,7 +71,7 @@ This:
 - never prints `STITCH_API_KEY`, the optional Stitch key in `config.env`: it only says whether one is set
 - sets up Orca for the bots that **already exist** there: it adds each skill folder as a project, sets each bot's model from its `bots/<bot>/bot.yaml` (`model_id`), registers the bots' MCP servers, and renders the prompts and names each bot whose prompt changed since the last run (Orca's command line can't write a prompt, so you paste it). Bots you haven't created yet are skipped and named. Without Orca's command line it warns, lists these steps for you to do by hand, and carries on
 
-**The order is: run `install.sh`, create the bots by hand, run `install.sh` again, then link each bot's skill folders by hand.** Creating the bots and linking their skill folders are the only Orca steps the script can't do.
+**The order is: run `install.sh`, create the bots by hand, run `install.sh` again, paste the prompts it names, then link each bot's skill folders by hand.** Creating the bots, pasting the prompts it names and linking their skill folders are the only Orca steps the script can't do.
 
 The Designer's skills are `demolab` and `modern-web-guidance` (Google's plugins) and `stitch-skills`. If your `config.env` predates them, copy the `SKILL_PLUGINS`, `SKILL_MARKETPLACES` and `SKILL_GIT_SOURCES` lines from `config.example.env`, then run `./scripts/install.sh` again.
 
