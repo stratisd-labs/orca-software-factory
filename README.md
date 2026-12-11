@@ -217,13 +217,37 @@ orca-software-factory/
 │   ├── orca-skill-sync.ps1      # the same, for Windows (Task Scheduler)
 │   ├── orca-worktree-setup.sh   # clones node_modules, .env and caches into new worktrees
 │   └── orca-worktree-setup.ps1  # the same, for Windows
-├── tests/                       # tests for the Windows scripts: pwsh tests/run.ps1
+├── .github/workflows/
+│   ├── ci.yml                   # the factory's own checks
+│   ├── claude-code-review.yml   # Claude reviews a PR on request (opt-in)
+│   └── claude.yml               # Claude answers @-mentions and labels (opt-in)
+├── tests/                       # pwsh tests/run.ps1 (Windows scripts, guide), bash tests/install.test.sh, bash tests/workflows.test.sh
 └── docs/
     ├── models.md                # model per bot and why
     ├── windows-setup.md         # click-through setup for Windows
     ├── skills.md                # each bot's allowed and never-used skills, and why
     └── troubleshooting.md
 ```
+
+## Claude on GitHub (optional)
+
+Two workflows let Claude work on this repository's GitHub issues and pull requests. Neither does anything until you set them up.
+
+| Workflow | What it does | How to ask |
+| --- | --- | --- |
+| `claude-code-review.yml` | Reviews a pull request against this repo's rules (README, architecture overview, changelog rule, the bots' prompts and settings, README and Windows guide in step) and submits a real GitHub review with inline comments | Request a review from the Claude account, assign the PR to it, or comment `@<account> review` |
+| `claude.yml` | Answers issues and comments, and can push a fix to a `claude/...` branch. It runs the factory's own checks (shellcheck, the install, workflow and PowerShell tests, the zsh syntax check, the prompt render) before it pushes | Mention `@<account>` in an issue, a comment or a review, assign an issue to the account, or add the `claude` label to an issue |
+
+**To turn them on** (you, as the repo owner; the bots can't do this):
+
+1. Install the [Claude GitHub App](https://github.com/apps/claude) on the repository.
+2. Add the repository variable `CLAUDE_GITHUB_USER`: the login of the GitHub account the workflows act as and answer to.
+3. Add **one** repository secret: `ANTHROPIC_API_KEY`, or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`).
+4. Optional: the secret `CLAUDE_GITHUB_PAT`, a fine-grained token of that account (contents, issues and pull requests: read and write), so replies and commits show up as that account instead of `claude[bot]`.
+
+Without the variable, neither workflow runs. The one exception is the `claude` label on an issue, which starts `claude.yml` but fails safely until a token secret exists.
+
+**Safe for a public repository.** Only owners, members and collaborators can trigger either workflow by writing text (a comment, a review or a new issue); everyone else is ignored. A pull request from a fork is refused before anything is checked out, so a fork's code never runs with the repository's secrets. The workflows refer to secrets only by name and never print them, and `tests/workflows.test.sh` (run by CI) fails if that, or any of these rules, is broken. Claude has not run on this repository yet: until you set the variable and a token, the workflows are untested in real use.
 
 ## Updating
 
