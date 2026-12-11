@@ -1,0 +1,154 @@
+name: Claude review (PR)
+
+# Claude reviews a PR (into any branch) only on demand, never automatically. Three ways to ask,
+# through the GitHub account named by the CLAUDE_GITHUB_USER variable (repo or org):
+#   - request a review from `<CLAUDE_GITHUB_USER>` (works on drafts too);
+#   - assign the PR to `<CLAUDE_GITHUB_USER>`;
+#   - comment `@<CLAUDE_GITHUB_USER> review` on the PR.
+# All three run this workflow with the review rules below; any other `@<CLAUDE_GITHUB_USER>` mention is
+# handled by claude.yml. Without the variable, this workflow never runs. Re-request the review, or
+# comment again, for a fresh pass after new pushes.
+# The result is a real GitHub review (inline comments plus a submitted review) on the PR head.
+# No `track_progress`: that switches the action to its mention mode, which feeds Claude the whole
+# comment history and its own reply-in-one-comment instructions, so it summarized earlier reviews
+# instead of reading the diff. With only `prompt`, Claude gets this prompt and nothing else.
+#
+# This repository is public, so the workflow only runs for people who can already write to it:
+#   - a review request or an assignment needs write access to the repo;
+#   - a comment must come from an owner, member or collaborator (checked below);
+#   - a PR from a fork is refused before anything is checked out, because its code would run with this
+#     repo's secrets.
+# Setup (the repo owner does this; see the README): install the Claude GitHub App on the repo, set the
+# CLAUDE_GITHUB_USER variable, and add ONE of the secrets ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.
+# Secrets are only passed to the action by name; no step prints them.
+
+on:
+  pull_request:
+    types: [review_requested, assigned]
+  issue_comment:
+    types: [created]
+
+jobs:
+  review:
+    name: Claude review
+    # Fork PRs get no secrets on `pull_request`; on `issue_comment` only owners, members and collaborators
+    # can ask, and the "Resolve PR" step refuses fork PRs.
+    # The CLAUDE_GITHUB_USER guard matters: unset, it would equal a missing login and the mention would be `@ review`.
+    if: >-
+      vars.CLAUDE_GITHUB_USER != '' && (
+        (github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          (github.event.requested_reviewer.login == vars.CLAUDE_GITHUB_USER ||
+            github.event.assignee.login == vars.CLAUDE_GITHUB_USER)) ||
+        (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+          contains(github.event.comment.body, format('@{0} review', vars.CLAUDE_GITHUB_USER))))
+    # Job-level, not workflow-level: a run whose `if` is false must not join the group, or it
+    # cancels (or replaces in the queue) the run that does the work.
+    # Keyed by PR number: on `issue_comment` github.ref is the default branch for every PR.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      # OIDC: the action exchanges it for a Claude GitHub App token.
+      id-token: write
+      actions: read
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+    steps:
+      # `issue_comment` carries no head / base refs, so look them up for both events alike.
+      # This runs before the checkout, so a fork PR is refused before any of its code is fetched.
+      - name: Resolve PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json baseRefName,headRefOid,isCrossRepository)
+          if [ "$(jq -r .isCrossRepository <<<"$pr")" = true ]; then
+            echo "::error::Fork PRs are not reviewed: their checkout would run with this repo's secrets."
+            exit 1
+          fi
+          echo "base=$(jq -r .baseRefName <<<"$pr")" >> "$GITHUB_OUTPUT"
+          echo "head=$(jq -r .headRefOid <<<"$pr")" >> "$GITHUB_OUTPUT"
+
+      # The PR head, with full history so `git diff origin/<base>...HEAD` works.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.pr.outputs.head }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.CLAUDE_GITHUB_PAT }}
+          # Post inline comments as they are made, not buffered and filtered after the run.
+          classify_inline_comments: false
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ env.PR_NUMBER }}
+            BASE BRANCH: ${{ steps.pr.outputs.base }}
+
+            Review this pull request. The working tree is the PR head. Start from the full change set:
+            `git diff origin/${{ steps.pr.outputs.base }}...HEAD` (or `gh pr diff ${{ env.PR_NUMBER }}`). Read the
+            changed files in full where the diff alone is not enough to judge them. Review the code as it is
+            now; do not summarise or repeat earlier reviews or comments on the PR.
+
+            This repository is the Orca Software Factory: the prompts, settings and setup scripts of a set
+            of Claude Code bots (bash and zsh scripts for macOS, PowerShell scripts for Windows, Markdown
+            docs and tests). It is not a .NET or web application.
+
+            Before judging anything, load the project's rules. This is required, not optional:
+              - Read README.md and ARCHITECTURE.md.
+              - Read CHANGELOG.md: its header states the rule that every change to a bot's prompt needs an entry.
+              - List the changed paths (`git diff --name-only origin/${{ steps.pr.outputs.base }}...HEAD`).
+              - For every changed `bots/<bot>/SOUL.md` or `bots/<bot>/bot.yaml`, read both files of that bot
+                and the other bots' prompts they hand work to (the prompts mention each other by `@name`).
+              - For every changed script, read its tests in `tests/` and the docs that describe it
+                (`docs/`, README.md, and `docs/windows-setup.md` for anything with a Windows counterpart).
+            Judge the diff by those rules, in this order:
+              1. Correctness bugs, regressions and security issues. For scripts: unquoted variables, `set -e`
+                 traps, destructive commands without a guard, secrets or keys that could be printed or
+                 committed, behaviour that differs between macOS bash 3.2 and newer bash, and Windows
+                 PowerShell 5.1 pitfalls (native stderr under `$ErrorActionPreference = 'Stop'`, wrapped
+                 warning lines, no `??` operator). For workflows: untrusted input reaching a script or a
+                 secret, and permissions wider than the job needs.
+              2. Consistency: a prompt change without a CHANGELOG.md entry; a `SOUL.md` and its `bot.yaml`
+                 that disagree (name, model, skill sources); a bot's prompt that names a step, comment text
+                 or `@name` another bot's prompt does not match; the README and `docs/windows-setup.md`
+                 out of step (same steps, same order); docs that describe behaviour the scripts no longer
+                 have, or the reverse; a new `{{PLACEHOLDER}}` that `scripts/render-souls.sh` cannot fill.
+              3. Conventions: shellcheck-clean bash, the style of the surrounding scripts, error messages
+                 that say what to do next.
+              4. Tests: a script change ships with a test in `tests/`, and a fix comes with a test that
+                 failed before it.
+
+            Only report what you are confident about and can point to in the diff. Do not restate the PR
+            description.
+
+            A change that contradicts a rule in README.md, ARCHITECTURE.md or CHANGELOG.md is a violation:
+            report it as one, and cite the file and the section that states the rule. Don't cite a file you
+            didn't read.
+
+            Post each finding as an inline comment on the exact changed line with
+            `mcp__github_inline_comment__create_inline_comment`, prefixed with its severity
+            (blocking / suggestion / nit).
+
+            Finish by submitting the review. This is required, a plain PR comment does not count:
+              - any blocking finding: `gh pr review ${{ env.PR_NUMBER }} --request-changes --body "<summary>"`;
+              - otherwise:            `gh pr review ${{ env.PR_NUMBER }} --approve --body "<summary>"`.
+            The summary is short: a verdict and the count of findings per severity, or one line saying
+            nothing was worth raising, then a line `Rules loaded: <file>, <file>, …` naming every rules file
+            you read, so a missing one shows. Always approve or request changes, never submit a plain
+            comment review. Never print, echo or quote any secret, token or key you come across.
+          claude_args: |
+            --max-turns 80
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr review *),Bash(gh pr diff *),Bash(gh pr view *),Bash(git diff *),Bash(git log *),Bash(git show *)"
+            --disallowedTools "Bash(gh pr review * --comment*)"

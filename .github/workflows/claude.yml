@@ -1,0 +1,136 @@
+name: Claude
+
+# Claude answers and works on demand through the GitHub account named by the CLAUDE_GITHUB_USER
+# variable (repo or org). Three ways to summon it:
+#   - mention `@<CLAUDE_GITHUB_USER>` in an issue (title or body), an issue / PR comment, a review or a review comment
+#     (except `@<CLAUDE_GITHUB_USER> review` in a PR comment, which runs claude-code-review.yml);
+#   - assign an issue to `<CLAUDE_GITHUB_USER>`;
+#   - add the `claude` label to an issue.
+# It reads the repo like a local session, replies in a single progress comment, and pushes to a
+# `claude/...` branch with a link to open the PR.
+#
+# This repository is public, so two things must be trusted before it runs, and both are checked in the
+# `if` below instead of relying on the action's own check alone:
+#   - the author of the text that triggers it (a comment, a review, a new issue): an owner, member or
+#     collaborator;
+#   - the author of the issue or PR the run is about, on every path (comment, review, label, assignment).
+#     Without this, a collaborator mentioning the account on an outsider's issue would make it read the
+#     outsider's text with write access and the secrets in the job.
+# Assigning and labelling need triage or write access on GitHub already. A PR from a fork is refused
+# before checkout.
+# Still true: the agent reads the whole thread. A comment by an outsider on a thread you trust can steer
+# it, so only summon it on threads where you trust everything written there.
+#
+# Setup (the repo owner does this; see the README): install the Claude GitHub App on the repo
+# (https://github.com/apps/claude) and add ONE of the secrets ANTHROPIC_API_KEY or
+# CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`). Optional secret CLAUDE_GITHUB_PAT: a fine-grained PAT
+# of that account (contents, issues, pull requests: read and write) so replies, commits and PRs show up
+# as that account; without it they come from `claude[bot]`. Secrets are only passed to the action by
+# name; no step prints them.
+# Without the CLAUDE_GITHUB_USER variable, only the `claude` label triggers it, and that fails safely
+# when no token is set.
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  issues:
+    types: [opened, assigned, labeled]
+
+jobs:
+  claude:
+    name: Claude
+    # Filter here so unrelated comments do not spin up a runner; the action re-checks the trigger itself.
+    # The CLAUDE_GITHUB_USER guard matters: unset, the mention would be a bare `@`.
+    # `@<CLAUDE_GITHUB_USER> review` on a PR belongs to claude-code-review.yml, which has the review rules.
+    if: >-
+      (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'claude' &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)) ||
+      (vars.CLAUDE_GITHUB_USER != '' && (
+        (github.event_name == 'issue_comment' &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+          contains(github.event.comment.body, format('@{0}', vars.CLAUDE_GITHUB_USER)) &&
+          !(github.event.issue.pull_request && contains(github.event.comment.body, format('@{0} review', vars.CLAUDE_GITHUB_USER)))) ||
+        (github.event_name == 'pull_request_review_comment' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+          contains(github.event.comment.body, format('@{0}', vars.CLAUDE_GITHUB_USER))) ||
+        (github.event_name == 'pull_request_review' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association) &&
+          contains(github.event.review.body, format('@{0}', vars.CLAUDE_GITHUB_USER))) ||
+        (github.event_name == 'issues' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) && (
+          (github.event.action == 'opened' &&
+            (contains(github.event.issue.body, format('@{0}', vars.CLAUDE_GITHUB_USER)) || contains(github.event.issue.title, format('@{0}', vars.CLAUDE_GITHUB_USER)))) ||
+          (github.event.action == 'assigned' && github.event.assignee.login == vars.CLAUDE_GITHUB_USER)
+        ))
+      ))
+    # Job-level, not workflow-level: a run whose `if` is false must not join the group, or it
+    # cancels (or replaces in the queue) the run that does the work.
+    # One run per issue / PR at a time; a new mention queues behind the current run.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      # OIDC: the action exchanges it for a Claude GitHub App token.
+      id-token: write
+      # Lets Claude read CI results on PRs.
+      actions: read
+    steps:
+      # A comment on a PR from a fork: refuse before checking anything out. (The review and review-comment
+      # events are already limited to PRs from this repo in the `if` above.)
+      - name: Refuse fork PRs
+        if: github.event_name == 'issue_comment' && github.event.issue.pull_request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          if [ "$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json isCrossRepository --jq .isCrossRepository)" = true ]; then
+            echo "::error::Fork PRs are not handled: their code would run with this repo's secrets."
+            exit 1
+          fi
+
+      # Full history so diffs against the merge base with main work.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # The factory's own checks (the same ones CI runs) need shellcheck, zsh and PowerShell. The runner has
+      # shellcheck and pwsh; zsh is installed here.
+      - name: Install what the checks need
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh
+
+      # The prompt render check needs a config.env; this is the example config with placeholder accounts, as in CI.
+      - name: Prepare the example config for the prompt render
+        run: |
+          cp config.example.env config.env
+          sed -i -e 's/^GITHUB_DEFAULT_ACCOUNT=.*/GITHUB_DEFAULT_ACCOUNT=ci-coder/' \
+                 -e 's/^GITHUB_REVIEWER_ACCOUNT=.*/GITHUB_REVIEWER_ACCOUNT=ci-reviewer/' config.env
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.CLAUDE_GITHUB_PAT }}
+          trigger_phrase: ${{ vars.CLAUDE_GITHUB_USER && format('@{0}', vars.CLAUDE_GITHUB_USER) || '@claude' }}
+          assignee_trigger: ${{ vars.CLAUDE_GITHUB_USER }}
+          label_trigger: claude
+          base_branch: main
+          track_progress: true
+          additional_permissions: |
+            actions: read
+          claude_args: |
+            --max-turns 100
+            --allowedTools "Bash(shellcheck *),Bash(bash tests/install.test.sh),Bash(bash tests/workflows.test.sh),Bash(pwsh -NoProfile -File tests/run.ps1),Bash(zsh -n scripts/orca-skill-sync.sh),Bash(./scripts/render-souls.sh),Bash(./scripts/install.sh --help),Bash(git diff *),Bash(git log *),Bash(git status*),Bash(git show *),Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr list *),Bash(gh pr checks *),Bash(gh issue view *),Bash(gh issue list *),Bash(gh run view *),Bash(gh run list *),Bash(gh label list*)"
+            --append-system-prompt "You are running in GitHub Actions on the Orca Software Factory repository: the prompts, settings and setup scripts of a set of Claude Code bots (bash and zsh scripts for macOS, PowerShell scripts for Windows, Markdown docs and tests). It is not a .NET or web application. Read README.md and ARCHITECTURE.md before changing anything, and CHANGELOG.md: every change to a bot's prompt needs an entry there. Keep README.md and docs/windows-setup.md in step. Before you push, run the checks related to what you changed, the same ones CI runs: shellcheck on the bash scripts you touched (scripts/*.sh and tests/*.sh that start with a bash shebang), bash tests/install.test.sh for install.sh, bash tests/workflows.test.sh for the workflows in .github/workflows, pwsh -NoProfile -File tests/run.ps1 for the PowerShell scripts, the guides and their tests, zsh -n scripts/orca-skill-sync.sh for the zsh script, and ./scripts/render-souls.sh for any bots/*/SOUL.md (config.env is already prepared; no placeholder may be left unfilled). Never push red. Never print, echo or quote a secret, token or key."
