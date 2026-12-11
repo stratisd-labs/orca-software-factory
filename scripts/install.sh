@@ -354,10 +354,9 @@ register_mcp_servers() {
       mcp_manual_command "$bot" "$name" "$cmd"
     fi
   done
-  if [[ -n "$missing" ]]; then
-    missing="${missing# }"
-    say "bots not created in Orca yet: ${missing// /, }. Create them, then run ./scripts/install.sh again to register their MCP servers."
-  fi
+  for bot in $missing; do
+    case " $missing_bots " in *" $bot "*) ;; *) missing_bots="$missing_bots $bot" ;; esac
+  done
 }
 # ── Orca setup: projects, models, prompts ────────────────────────────
 # What Orca's command line allows, for the bots that exist in Orca. Bots not created yet are skipped and
@@ -366,12 +365,13 @@ register_mcp_servers() {
 #   - a prompt is not written into Orca. The script renders the prompts and compares each with the copy it
 #     kept from the last run; a bot whose prompt changed is named, with the file to paste. The kept copy is
 #     the backup of the previous prompt.
+missing_bots=""  # bots the steps below found missing in Orca, named once after both steps
 bot_field() {  # file key: the value of a top-level "key: value" line of a bot.yaml, comment removed
   sed -n "s/^$2:[[:space:]]*\([^[:space:]#]*\).*/\1/p" "$1" | head -n 1
 }
 
 orca_setup() {
-  local known projects dir folder yaml bot model_id out src kept missing="" changed=""
+  local known projects dir folder yaml bot model_id out src kept prev_note missing="" changed=""
   local state="${XDG_STATE_HOME:-$HOME/.local/state}/orca-software-factory/prompts"
   local folders=()
   for entry in "${plugins[@]}"; do folders+=("$ORCA_SKILLS_DIR/${entry%@*}"); done
@@ -426,22 +426,19 @@ orca_setup() {
       fi
     fi
     if (( rendered )) && [[ -f "$root/out/$src/SOUL.md" ]]; then
-      kept="$state/$src.md"
+      kept="$state/$src.md"; prev_note=""
       if [[ -f "$kept" ]] && cmp -s "$kept" "$root/out/$src/SOUL.md"; then
         say "$bot's prompt is unchanged"
       else
         mkdir -p "$state"
-        [[ -f "$kept" ]] && cp "$kept" "$kept.previous"
+        if [[ -f "$kept" ]]; then cp "$kept" "$kept.previous"; prev_note=" (the previous one is kept in $kept.previous)"; fi
         cp "$root/out/$src/SOUL.md" "$kept"
         changed="$changed $bot"
-        say "$bot's prompt changed: paste out/$src/SOUL.md into $bot in Orca${kept:+ (the previous one is kept in $state/$src.md.previous)}"
+        say "$bot's prompt changed: paste out/$src/SOUL.md into $bot in Orca$prev_note"
       fi
     fi
   done
-  if [[ -n "$missing" ]]; then
-    missing="${missing# }"
-        say "bots not created in Orca yet: ${missing// /, }. Create them, then run ./scripts/install.sh again to set their model and compare their prompt."
-  fi
+  missing_bots="$missing"
   if [[ -n "$changed" ]]; then
     changed="${changed# }"
     say "prompts to paste: ${changed// /, }"
@@ -449,6 +446,10 @@ orca_setup() {
 }
 orca_setup
 register_mcp_servers
+if [[ -n "$missing_bots" ]]; then
+  missing_bots="${missing_bots# }"
+  say "bots not created in Orca yet: ${missing_bots// /, }. Create them, then run ./scripts/install.sh again to set their model, compare their prompt and register their MCP servers."
+fi
 
 # ── Next steps ───────────────────────────────────────────────────────
 echo
@@ -465,4 +466,4 @@ else
   say "STITCH_API_KEY is not set: the Designer will build HTML prototypes instead of Stitch screens."
 fi
 echo
-echo "Next: create the bots in Orca (see README, step 5), link their skill folders, then run ./scripts/install.sh again to set their models and MCP servers and to see which prompts changed."
+echo "Next: create the bots in Orca (see README, step 5), run ./scripts/install.sh again (it sets their models and MCP servers and names the prompts that changed), then link each bot's skill folders."

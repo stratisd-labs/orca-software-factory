@@ -623,6 +623,7 @@ expect "never adds the parent folder" "orca: $(orca_calls)" orca_lacks "repo add
 expect "sets the Planner's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Planner --model claude-opus-5-5"
 expect "sets the Coder's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Coder --model claude-sonnet-5-5"
 expect "says a prompt changed and which file to paste" "out: $OUT" out_has "Planner's prompt changed: paste out/planner/SOUL.md into Planner"
+expect "a first run does not point to a previous prompt that was never saved" "out: $OUT" not_out_has "previous one is kept"
 expect "lists the prompts to paste" "out: $OUT" out_has "prompts to paste: Coder, Planner, Reviewer"
 expect "keeps the rendered prompt" "state" exists "$T/home/.local/state/orca-software-factory/prompts/planner.md"
 STUB_BOTS="Planner Coder Reviewer" run_install
@@ -632,6 +633,7 @@ expect "a re-run lists no prompts to paste" "out: $OUT" not_out_has "prompts to 
 echo "a changed line" >> "$T/repo/bots/planner/SOUL.md"
 STUB_BOTS="Planner Coder Reviewer" run_install
 expect "a changed prompt is reported again" "out: $OUT" out_has "Planner's prompt changed"
+expect "and then points to the saved previous prompt" "out: $OUT" out_has "the previous one is kept in"
 expect "the previous prompt is kept" "state" exists "$T/home/.local/state/orca-software-factory/prompts/planner.md.previous"
 expect "the other prompts stay unchanged" "out: $OUT" out_has "Coder's prompt is unchanged"
 rm -rf "$T"
@@ -641,6 +643,7 @@ cache_all
 STUB_BOTS="Planner" run_install
 expect "sets the model only of bots that exist" "orca: $(orca_calls)" orca_lacks "bot set --bot Coder"
 expect "names the missing bots" "out: $OUT" out_has "bots not created in Orca yet: Coder, Reviewer."
+expect "names them in one line only" "count $(grep -c "bots not created in Orca yet" <<< "$OUT")" test "$(grep -c "bots not created in Orca yet" <<< "$OUT")" = 1
 expect "still succeeds" "exit $RC: $OUT" rc_is_zero
 rm -rf "$T"
 
