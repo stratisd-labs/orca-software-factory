@@ -141,10 +141,10 @@ Get-ScheduledTaskInfo -TaskName 'orca-skill-sync mattpocock-skills' | Format-Lis
 
 ## 6. Fill in the prompts by hand
 
-On macOS, `render-souls.sh` fills three placeholders in each bot's prompt from `config.env`. On Windows you do it yourself, in a copy of each prompt:
+On macOS, `render-souls.sh` fills the placeholders in each bot's prompt from `config.env`. On Windows you do it yourself, in a copy of each prompt:
 
 1. In File Explorer, open `%USERPROFILE%\orca-software-factory\bots\<bot>\SOUL.md` for `planner`, `designer`, `coder` and `reviewer`.
-2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. Each file has exactly one placeholder (`{{GITHUB_IDENTITY}}` in the Planner's, Designer's and Coder's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's).
+2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. Each file has one placeholder, except the Designer's, which has two (`{{GITHUB_IDENTITY}}` in the Planner's, Designer's and Coder's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's, and `{{DESIGN_BACKEND_ORDER}}` also in the Designer's).
 3. Save each under a new name, not over the original, so a later `git pull` still works: for example `SOUL.rendered.md` in the same folder, or in a folder of your own.
 
 `DEFAULT` is `GITHUB_DEFAULT_ACCOUNT`, `REVIEWER` is `GITHUB_REVIEWER_ACCOUNT`, `ALT` is `GITHUB_ALT_ACCOUNT` and `OWNER` is `GITHUB_ALT_OWNERS` (several owners are joined as in the last row).
@@ -156,6 +156,14 @@ On macOS, `render-souls.sh` fills three placeholders in each bot's prompt from `
 | The second account for several owners | the same, with the owners written `a or b`, or `a, b or c` | the same |
 
 Use two different accounts for the Coder and the Reviewer: GitHub won't let an account approve its own pull request.
+
+The Designer's second placeholder, `{{DESIGN_BACKEND_ORDER}}`, is the order in which it tries its design backends. Replace it with the default text below, or reorder it (`stitch` is Google Stitch, which needs your key; `claude-design` is a Claude design; `prototype` is the HTML prototype, which always works and must come last):
+
+```text
+`stitch`, then `claude-design`, then `prototype`
+```
+
+A Claude design is built from the Claude design system that your project's `CLAUDE.md` names (a line such as `Claude design system: <its name>`), else from your account's default. To check that the Designer can reach Claude designs, ask it in Orca: `Can you create a Claude design right now? Check your Artifact tools and say which design types they offer.` It should name the Design type; if not, it skips that backend and says why in its report.
 
 Leave no `{{...}}` behind. Search each file for `{{` before you save.
 

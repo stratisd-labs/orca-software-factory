@@ -27,7 +27,7 @@ You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
 
 Every step leaves a comment on the spec issue, so the issue is the record of where a task stands. Bots read it to resume after a crash, and the Coder posts a timing summary from those timestamps when it opens the PR.
 
-A fourth bot, the **Designer**, sits between the Planner and the Coder for specs with a UI ticket. It writes or updates `DESIGN.md`, looks up Modern Web Guidance, designs the screens (in Stitch when you set a key, otherwise as a clickable HTML prototype on the branch), and hands to the Coder only after you approve the design. It never writes production code. Create it as described in step 5. The Planner forwards a spec with a `frontend: true` ticket to it ("@Designer design spec #<issue>"), and any other spec straight to the Coder. The Coder continues on the Designer's branch, looks up Modern Web Guidance for each UI ticket and lists the guide IDs; the Reviewer fails UI work that lists none.
+A fourth bot, the **Designer**, sits between the Planner and the Coder for specs with a UI ticket. It writes or updates `DESIGN.md`, looks up Modern Web Guidance, designs the screens (in Stitch when you set a key, as a Claude design when it can reach one, otherwise as a clickable HTML prototype on the branch; you choose the order with `DESIGN_BACKENDS`), and hands to the Coder only after you approve the design. It never writes production code. Create it as described in step 5. The Planner forwards a spec with a `frontend: true` ticket to it ("@Designer design spec #<issue>"), and any other spec straight to the Coder. The Coder continues on the Designer's branch, looks up Modern Web Guidance for each UI ticket and lists the guide IDs; the Reviewer fails UI work that lists none.
 
 The Reviewer has a second mode: give it any PR link and it reviews someone else's work, shows you the evidence, and submits the review only after you choose approve, request changes or comment.
 
@@ -123,6 +123,18 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 
 > **Do not link `agent-skills` to the Planner or the Designer.** Their prompts forbid those skills, and a bot that sees them is set up wrongly. The Designer gets only `demolab`, `modern-web-guidance` and `stitch-skills`, no `mattpocock-skills` either.
 
+**The Designer's design backends.** The Designer tries three ways to make the screens, in the order of `DESIGN_BACKENDS` in `config.env` (default `stitch claude-design prototype`), and uses the first that is available:
+
+| Backend | Used when | Skipped when |
+| --- | --- | --- |
+| `stitch` | the Stitch server is registered (you set `STITCH_API_KEY`) | there is no key |
+| `claude-design` | the Designer can reach Claude's design artifacts and take screenshots of them | its Artifact tools are missing or refuse, no Design type is offered, or it can't take screenshots |
+| `prototype` | always: a clickable HTML prototype on the branch | never. It is the last fallback, so it must come last (it is added at the end if you leave it out) |
+
+A Claude design is built from the Claude design system that your project's `CLAUDE.md` names (write a line such as `Claude design system: <its name>`), or else from your account's default one. The Designer commits screenshots of each screen and the design's link (`claude-design.md`) in the design folder, and keeps `DESIGN.md` consistent with that design system. Its approval message in the room includes the link and the screenshots. Every report says which backend it used and why each earlier one was skipped. `render-souls.sh` writes the order into the Designer's prompt, so after changing `DESIGN_BACKENDS` re-render and paste the Designer's prompt (`install.sh` names it). It stops on an unknown value, a repeated one or a `prototype` that isn't last.
+
+**Check that the Designer can reach Claude designs.** In the Designer's chat ask: `Can you create a Claude design right now? Check your Artifact tools and say which design types they offer.` It should name the Design type. If it says it has no Artifact tools or no Design type, it will skip `claude-design` and say so in its report. Claude design needs a Claude account with design artifacts and the Artifact tools in the Designer's Claude Code session; see [Troubleshooting](docs/troubleshooting.md).
+
 **The Designer's MCP servers.** The Designer designs in Stitch through an MCP server, and only when you set `STITCH_API_KEY` in `config.env`. Without a key it builds a clickable HTML prototype instead, so the key is optional. `./scripts/install.sh` registers the Stitch server on the Designer (and Chrome DevTools on the Reviewer) once both bots exist, so create the bots, then run `./scripts/install.sh` again. If it can't register a server, it prints the manual command.
 
 **Check what each bot can see.** In each bot's chat, ask: `List the skills you can use.` and compare:
@@ -130,7 +142,7 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 | Bot | Should report as usable |
 | --- | --- |
 | `Planner` | `grilling`, `domain-modeling`, `codebase-design`, `prototype` |
-| `Designer` | `gemini-frontend-design`, `modern-web-guidance`, and Stitch's design skills (for example `extract-design-md`, `generate-design`) |
+| `Designer` | `gemini-frontend-design`, `modern-web-guidance`, and Stitch's design skills (for example `extract-design-md`, `generate-design`). The Claude design backend is not a skill: check it with the question above |
 | `Coder` | `tdd`, `diagnosing-bugs`, `codebase-design`, `pr`, `frontend-ui-engineering`, `source-driven-development`, `modern-web-guidance` |
 | `Reviewer` | `code-review`, `security-and-hardening`, `accessibility-engineering`, `modern-web-guidance` |
 

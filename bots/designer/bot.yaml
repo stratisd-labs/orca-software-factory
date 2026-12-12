@@ -21,6 +21,10 @@ skill_sources:
 # MCP servers: ./scripts/install.sh registers Stitch (only when STITCH_API_KEY
 # is set in config.env) once the bot exists in Orca.
 
+# Design backends: DESIGN_BACKENDS in config.env (default "stitch claude-design prototype")
+# is rendered into the prompt by render-souls.sh. Claude design needs no setup here: the Designer
+# uses its Artifact tools and skips it when it can't reach them.
+
 # GitHub account: GITHUB_DEFAULT_ACCOUNT in config.env, like the Planner and Coder.
 
 rooms: every "<project> build" room

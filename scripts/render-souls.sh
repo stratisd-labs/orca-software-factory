@@ -9,6 +9,7 @@
 # Placeholders it derives from config.env:
 #   {{GITHUB_IDENTITY}}           which account the Planner and Coder act as
 #   {{GITHUB_REVIEWER_IDENTITY}}  which account the Reviewer acts as
+#   {{DESIGN_BACKEND_ORDER}}      the Designer's backends in order, from DESIGN_BACKENDS
 # Any other {{NAME}} is filled from a config.env variable of the same name.
 # A placeholder left unfilled stops the script.
 
@@ -24,7 +25,7 @@ copy_bot=""
 case "${1:-}" in
   "") ;;
   --copy) copy_bot="${2:?usage: render-souls.sh --copy <bot>}" ;;
-  -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) die "unknown option '$1' (try --help)" ;;
 esac
 
@@ -81,6 +82,32 @@ identity() {
 GITHUB_IDENTITY="$(identity "$GITHUB_DEFAULT_ACCOUNT")"
 GITHUB_REVIEWER_IDENTITY="$(identity "$GITHUB_REVIEWER_ACCOUNT")"
 export GITHUB_IDENTITY GITHUB_REVIEWER_IDENTITY
+
+# ── Design backends (the Designer's order) ───────────────────────────
+# DESIGN_BACKENDS is optional: a config.env from before it existed gets the default.
+# The prototype is always the last fallback, so it is added when left out.
+backends=()
+set -f  # no file-name expansion of the words below (a value like * is an error, not a file list)
+for b in ${DESIGN_BACKENDS:-stitch claude-design prototype}; do
+  case "$b" in
+    stitch|claude-design|prototype) ;;
+    *) die "DESIGN_BACKENDS: unknown backend '$b' (allowed: stitch, claude-design, prototype)" ;;
+  esac
+  for seen in ${backends[@]+"${backends[@]}"}; do
+    [[ "$seen" != "$b" ]] || die "DESIGN_BACKENDS: '$b' is listed twice"
+  done
+  backends+=("$b")
+done
+set +f
+has_prototype=0
+for b in "${backends[@]}"; do if [[ "$b" == prototype ]]; then has_prototype=1; fi; done
+if (( has_prototype == 0 )); then backends+=(prototype); fi
+[[ "${backends[${#backends[@]}-1]}" == prototype ]] || die "DESIGN_BACKENDS: 'prototype' must be last, it is the fallback that always works"
+DESIGN_BACKEND_ORDER=""
+for b in "${backends[@]}"; do
+  if [[ -z "$DESIGN_BACKEND_ORDER" ]]; then DESIGN_BACKEND_ORDER="\`$b\`"; else DESIGN_BACKEND_ORDER="$DESIGN_BACKEND_ORDER, then \`$b\`"; fi
+done
+export DESIGN_BACKEND_ORDER
 
 # ── Render ───────────────────────────────────────────────────────────
 shopt -s nullglob

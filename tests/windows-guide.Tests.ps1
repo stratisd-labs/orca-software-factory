@@ -180,4 +180,20 @@ Test-Case 'the prompts route UI specs through the Designer' {
   }
 }
 
+Test-Case 'the guides explain the design backend order and how to check Claude design' {
+  $readme = [System.IO.File]::ReadAllText((Join-Path $repo 'README.md'))
+  $config = [System.IO.File]::ReadAllText((Join-Path $repo 'config.example.env'))
+  Assert-True ($config -match '(?m)^DESIGN_BACKENDS="stitch claude-design prototype"') 'the example config has no default DESIGN_BACKENDS'
+  foreach ($text in @('DESIGN_BACKENDS', 'claude-design', 'Can you create a Claude design right now?')) {
+    Assert-True ($readme.Contains($text)) "README lacks: $text"
+  }
+  foreach ($text in @('{{DESIGN_BACKEND_ORDER}}', '`stitch`, then `claude-design`, then `prototype`', 'Can you create a Claude design right now?')) {
+    Assert-True ($guide.Contains($text)) "Windows guide lacks: $text"
+  }
+  $designer = [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') 'designer') 'SOUL.md'))
+  foreach ($text in @('{{DESIGN_BACKEND_ORDER}}', 'claude-design.md', "the repo's CLAUDE.md names", 'always available, and the last fallback', 'why each earlier one')) {
+    Assert-True ($designer.Contains($text)) "Designer prompt lacks: $text"
+  }
+}
+
 Complete-Tests

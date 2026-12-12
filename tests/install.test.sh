@@ -696,6 +696,34 @@ rm -rf "$T"
 expect "the example config lists the Reviewer's and the Designer's servers" "config" \
   grep -q '^Reviewer|chrome-devtools|npx -y chrome-devtools-mcp@latest$' "$repo/config.example.env"
 
+# 18. The Designer's backend order (DESIGN_BACKENDS) reaches its prompt.
+render_with() {  # render_with <DESIGN_BACKENDS value, or "unset"> -> OUT, RC
+  sed -i.bak '/^DESIGN_BACKENDS=/d' "$T/repo/config.env"
+  if [[ "$1" != unset ]]; then echo "DESIGN_BACKENDS=\"$1\"" >> "$T/repo/config.env"; fi
+  OUT="$("$T/repo/scripts/render-souls.sh" 2>&1)"; RC=$?
+}
+designer_has() { grep -qF -- "$1" "$T/repo/out/designer/SOUL.md"; }
+
+new_sandbox
+render_with unset
+expect "the default order is Stitch, Claude design, prototype" "out: $OUT" designer_has "in this order: \`stitch\`, then \`claude-design\`, then \`prototype\`."
+expect "no placeholder is left in any prompt" "out: $OUT" not_in_files '{{' "$T"/repo/out/*/SOUL.md
+render_with "claude-design stitch prototype"
+expect "the order in config.env is used" "out: $OUT" designer_has "in this order: \`claude-design\`, then \`stitch\`, then \`prototype\`."
+render_with "stitch"
+expect "the prototype is added at the end when left out" "out: $OUT" designer_has "in this order: \`stitch\`, then \`prototype\`."
+rm -rf "$T/repo/out"
+render_with "stitch bogus"
+expect "an unknown backend stops the render and names it" "out: $OUT" out_has "unknown backend 'bogus'"
+expect "and nothing is rendered" "out: $OUT" not_exists "$T/repo/out/designer/SOUL.md"
+render_with "prototype stitch"
+expect "the prototype must come last" "out: $OUT" out_has "'prototype' must be last"
+render_with "*"
+expect "a * is reported as typed, not as file names" "out: $OUT" out_has "unknown backend '\*'"
+render_with "stitch stitch"
+expect "a repeated backend stops the render" "out: $OUT" out_has "'stitch' is listed twice"
+rm -rf "$T"
+
 echo
 echo "$passes passed, $failures failed"
 [[ "$failures" == 0 ]]
