@@ -13,7 +13,7 @@ Which skills each bot uses, which it must never use, and why.
 | [google-labs-code/stitch-skills](https://github.com/google-labs-code/stitch-skills) | A public git repository, not a plugin | `~/orca-skills/stitch-skills`, mirrored hourly from its newest commit |
 | The project's own skills | Each repo's `.claude/skills/` (and `.agents/skills/`) | The worktree: workers run inside the repo |
 
-mattpocock runs the pipeline: grilling, spec, tickets, implement, TDD, code review. addyosmani fills what mattpocock lacks: frontend engineering, working from official framework docs, accessibility, security. The repo's own skills hold that project's conventions and win over both plugins when they conflict.
+mattpocock runs the pipeline: grilling, spec, tickets, implement, TDD, code review. addyosmani fills what mattpocock lacks: frontend engineering, working from official framework docs, accessibility, security. The repo's own skills hold that project's conventions and win over all the plugins when they conflict.
 
 Every bot can see every mirrored skill. What a bot actually uses is decided by its prompt: an allowed list and a never list.
 
@@ -94,7 +94,7 @@ Some skills load automatically when a task looks like a fit. Without the never l
 ## Adding a skill
 
 1. **A convention of one project:** add it to that repo's `.claude/skills/<name>/SKILL.md`. Nothing else to do: workers pick it up.
-2. **A skill from one of the two plugins:** add it to the right bot's allowed list in `bots/<bot>/SOUL.md`, and to this file. If it overlaps one already in use, add the loser to the never list.
+2. **A skill from one of the skill sources:** add it to the right bot's allowed list in `bots/<bot>/SOUL.md`, and to this file. If it overlaps one already in use, add the loser to the never list.
 3. **A new plugin:** add `plugin@marketplace` to `SKILL_PLUGINS` in `config.env`, add its marketplace to `SKILL_MARKETPLACES` as `name=owner/repo` unless Claude Code already knows it, run `./scripts/install.sh` (it installs the plugin), and enable it in the template's `.claude/settings.json` for projects that should use it. Link `~/orca-skills/<plugin>` on the bots that need it.
 
 After changing a prompt: `./scripts/render-souls.sh`, paste it into the bot, and note it in `CHANGELOG.md`.
