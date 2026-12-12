@@ -255,4 +255,21 @@ Test-Case 'no doc still says two plugins, two projects or three bots' {
   }
 }
 
+Test-Case 'the README "How it works" covers all four bots, the design-ready hand-off and the same flow as ARCHITECTURE' {
+  $how = Get-DocSection $readme '## How it works' '## Requirements'
+  foreach ($bot in @('Planner', 'Designer', 'Coder', 'Reviewer')) {
+    Assert-True ($how.Contains("**$bot**")) "How it works has no step for the $bot"
+  }
+  foreach ($text in @('design ready at <sha>', 'frontend: true', 'guide IDs', 'related to the change', '(#claude-on-github-optional)', '(#the-designers-design-backends)')) {
+    Assert-True ($how.Contains($text)) "How it works lacks: $text"
+  }
+  Assert-True (-not $how.Contains('A fourth bot')) 'How it works still has the separate "fourth bot" paragraph'
+  Assert-True ($how.IndexOf('**Designer**') -gt $how.IndexOf('**Planner**') -and $how.IndexOf('**Designer**') -lt $how.IndexOf('**Coder**')) 'the Designer step is not between the Planner and the Coder'
+  Assert-True ($readme.Contains('## Claude on GitHub (optional)')) 'the Claude on GitHub section the line links to is gone'
+  $arch = [System.IO.File]::ReadAllText((Join-Path $repo 'ARCHITECTURE.md'))
+  foreach ($text in @('Designer: design ready at <sha>', 'related to the change')) {
+    Assert-True ($arch.Contains($text)) "ARCHITECTURE.md lacks: $text"
+  }
+}
+
 Complete-Tests

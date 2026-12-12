@@ -46,7 +46,7 @@ Model choices: the Planner, Designer and Reviewer spend few tokens where a mista
      Designer (only for a spec with a UI ticket)
   ├─ push spec-<N>, DESIGN.md extracted or updated and linted
   ├─ Modern Web Guidance lookup (guide IDs listed)
-  ├─ Stitch screens, or a clickable HTML prototype without a key
+  ├─ screens from the first available backend (DESIGN_BACKENDS: Stitch, Claude design, HTML prototype)
   ├─ "Approve the design, or what should change?"  ◀── you decide
   └─ "Designer: design ready at <sha>", @Coder
         │
@@ -61,7 +61,7 @@ Model choices: the Planner, Designer and Reviewer spend few tokens where a mista
         │
         ▼
      Reviewer (mode 1)
-  ├─ full build and tests locally, code-review against the spec
+  ├─ build locally and run the tests related to the change (full suite only if shared test setup, build config or dependencies changed), code-review against the spec
   ├─ UI changes: no guide IDs = FAIL; each changed screen opened in Chrome DevTools, compared with the design and DESIGN.md, console and performance checked; screenshots (video only if the spec asks)
   ├─ FAIL #1 → @Coder fix → back to Reviewer (new diff only)
   ├─ FAIL #2 → label blocked, tag you, stop

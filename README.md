@@ -9,9 +9,15 @@ This repo is the factory itself: the bots' prompts, their model choices, and the
 ```plaintext
 You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
                      │
-          "Forward to the coder, or leave it?"
+          "Forward, or leave it?"
                      │ forward
-                     ▼
+          ┌──────────┴───────────────────────────┐
+          │ a ticket is frontend: true           │ no UI ticket
+          ▼                                      │
+      Designer ── you approve the design         │
+          │   "Designer: design ready at <sha>"  │
+          └──────────────┬───────────────────────┘
+                         ▼
                   Coder ──branch spec-<issue>──▶ Reviewer
                      ▲                              │
                      └──── one fix round ───────────┤
@@ -20,14 +26,13 @@ You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
                                     Coder opens the PR ──▶ CI ──▶ you merge
 ```
 
-1. **Planner** reads the repo's `CLAUDE.md`, `GLOSSARY.md` and ADRs, grills you one question at a time, then publishes a spec and tickets using the repo's issue templates. It labels the spec size (S/M/L) and always asks before handing off.
-2. **Coder** checks nobody else owns the spec, builds on branch `spec-<issue>`, runs only the tests it affects, and hands the branch to the Reviewer. No PR yet.
-3. **Reviewer** checks out the branch, builds and tests it locally, reviews it against the spec, and, for UI changes, opens each changed screen in Chrome DevTools and posts screenshots (a Playwright video only when the spec asks). One fix round, then it approves or blocks and tags you.
-4. On approval the **Coder** opens the PR. CI is the final gate. You merge.
+1. **Planner** reads the repo's `CLAUDE.md`, `GLOSSARY.md` and ADRs, grills you one question at a time, then publishes a spec and tickets using the repo's issue templates. It labels the spec size (S/M/L) and always asks before handing off. A spec with any `frontend: true` ticket goes to the Designer; any other spec goes straight to the Coder.
+2. **Designer** (only for a spec with a UI ticket) creates branch `spec-<issue>`, writes or updates `DESIGN.md` and lints it, looks up Modern Web Guidance, and designs the screens with the first backend that is available, in the order of `DESIGN_BACKENDS` (Stitch, a Claude design, or a clickable HTML prototype; see [the design backends](#the-designers-design-backends)). It posts the screenshots and asks "Approve the design, or what should change?". Only after you approve it comments "Designer: design ready at <sha>" and hands to the Coder. It never writes production code.
+3. **Coder** checks nobody else owns the spec (it continues on the Designer's branch when that branch has the "design ready" comment), builds on branch `spec-<issue>`, runs only the tests it affects, looks up Modern Web Guidance before each UI ticket and lists the guide IDs, and hands the branch to the Reviewer. No PR yet.
+4. **Reviewer** checks out the branch, builds it and runs the tests related to the change (the full suite only when shared test setup, build config or dependencies changed), and reviews it against the spec. For UI changes it fails a hand-off that lists no guide IDs, opens each changed screen in Chrome DevTools, compares it with the approved design and `DESIGN.md`, checks the console and performance, and posts screenshots (a Playwright video only when the spec asks). One fix round, then it approves or blocks and tags you.
+5. On approval the **Coder** opens the PR. CI is the final gate. You merge.
 
-Every step leaves a comment on the spec issue, so the issue is the record of where a task stands. Bots read it to resume after a crash, and the Coder posts a timing summary from those timestamps when it opens the PR.
-
-A fourth bot, the **Designer**, sits between the Planner and the Coder for specs with a UI ticket. It writes or updates `DESIGN.md`, looks up Modern Web Guidance, designs the screens (in Stitch when you set a key, as a Claude design when it can reach one, otherwise as a clickable HTML prototype on the branch; you choose the order with `DESIGN_BACKENDS`), and hands to the Coder only after you approve the design. It never writes production code. Create it as described in step 5. The Planner forwards a spec with a `frontend: true` ticket to it ("@Designer design spec #<issue>"), and any other spec straight to the Coder. The Coder continues on the Designer's branch, looks up Modern Web Guidance for each UI ticket and lists the guide IDs; the Reviewer fails UI work that lists none.
+Every step leaves a comment on the spec issue, so the issue is the record of where a task stands. Bots read it to resume after a crash, and the Coder posts a timing summary from those timestamps when it opens the PR. The repo can also run Claude on its issues and pull requests; see [Claude on GitHub](#claude-on-github-optional).
 
 The Reviewer has a second mode: give it any PR link and it reviews someone else's work, shows you the evidence, and submits the review only after you choose approve, request changes or comment.
 
