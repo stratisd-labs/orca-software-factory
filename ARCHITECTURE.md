@@ -135,11 +135,12 @@ One room per project, one spec per feature, one repo per hand-off:
 
 ## Skills
 
-Three layers, most general first:
+Four layers, most general first:
 
 1. **mattpocock/skills** runs the pipeline: grilling, spec, tickets, implement, TDD, code review.
 2. **addyosmani/agent-skills** adds what mattpocock lacks: frontend engineering, framework docs, accessibility, security.
-3. **The repo's own `.claude/skills/`** hold that project's conventions and win over both plugins.
+3. **The Designer's sources**: Google's demolab (`gemini-frontend-design`), Modern Web Guidance (also used by the Coder and the Reviewer) and Stitch's design skills.
+4. **The repo's own `.claude/skills/`** hold that project's conventions and win over all of the above.
 
 The plugins overlap (two TDD skills, two code-review skills). Each prompt has an allowed list and a never list so only one of each fires. The Planner uses no repo skills: it reads `CLAUDE.md`, `GLOSSARY.md` and ADRs instead, because repo skills are about how to write code and the Planner writes no code.
 

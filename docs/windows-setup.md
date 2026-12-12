@@ -2,9 +2,9 @@
 
 > **Not yet tested on Windows.** The Windows scripts are tested on macOS under PowerShell 7, with a check that they use nothing Windows PowerShell 5.1 lacks. Nobody has run this guide on a real Windows machine yet. If you are the first, work through the [first-user checklist](#first-user-checklist) at the end and report what broke.
 
-This takes you from nothing to three working bots on Windows 10 or 11 without running any bash script. It follows the same steps as the macOS setup in the [README](../README.md#setup), with PowerShell scripts and Task Scheduler in place of `install.sh` and launchd.
+This takes you from nothing to four working bots (Planner, Designer, Coder, Reviewer) on Windows 10 or 11 without running any bash script. It follows the same steps as the macOS setup in the [README](../README.md#setup), with PowerShell scripts and Task Scheduler in place of `install.sh` and launchd.
 
-Everything below uses the Windows PowerShell that comes with Windows (5.1). PowerShell 7 works too. Where a command needs to be run, open **Windows PowerShell** from the Start menu. You never need to run as administrator.
+Everything below uses the Windows PowerShell that comes with Windows (5.1). PowerShell 7 works too. On macOS `install.sh` does most of this for you (installs the plugins, mirrors the skills, adds the skill projects, sets the models, registers the MCP servers). On Windows nothing is automatic: every step below is yours, and the only thing that runs by itself afterwards is the hourly Task Scheduler sync. Where a command needs to be run, open **Windows PowerShell** from the Start menu. You never need to run as administrator.
 
 ## What you need first
 
@@ -15,9 +15,10 @@ Everything below uses the Windows PowerShell that comes with Windows (5.1). Powe
 | [GitHub CLI](https://cli.github.com), signed in to every account the bots act as | `gh auth status` | cli.github.com |
 | [Git for Windows](https://git-scm.com/download/win), with **Git Bash** (it is part of the installer) | `git --version` and `& 'C:\Program Files\Git\bin\bash.exe' --version` (a bare `bash` can be WSL's) | git-scm.com |
 | Windows PowerShell 5.1 | `$PSVersionTable.PSVersion` | Already part of Windows |
-| [Node.js](https://nodejs.org) 22 or newer (only for the Designer bot) | `node --version` | nodejs.org |
+| [Node.js](https://nodejs.org) 22 or newer (Designer and Reviewer bots) | `node --version` | nodejs.org |
+| [Google Chrome](https://www.google.com/chrome/) (Reviewer bot) | Open it | google.com/chrome |
 
-Node.js runs the Designer's commands (Modern Web Guidance and the `DESIGN.md` lint). Nothing in steps 1 to 6 needs it, so you can add it later.
+Node.js runs the Designer's commands (Modern Web Guidance and the `DESIGN.md` lint) and the MCP servers (Chrome DevTools for the Reviewer, Stitch for the Designer), and Chrome is what the Reviewer's DevTools server opens. Nothing in steps 1 to 6 needs them, so you can add them later. `git` (from Git for Windows) also downloads Stitch's skills in step 4. Optional: a Google Stitch API key, and a Claude account that can make Claude designs (see [the Designer's design backends](../README.md#the-designers-design-backends)).
 
 The agents need Git Bash because Claude Code on Windows runs its commands through bash, and the projects' `scripts/check.sh` is a bash script that the Coder and Reviewer run before every hand-off. Without it they can't run the checks.
 
@@ -34,7 +35,7 @@ Fill in the GitHub accounts, as the comments in the file say. Only the `GITHUB_*
 
 ## 2. Install the skill plugins
 
-The factory mirrors skills from two Claude Code plugins, so they have to be installed first. No project is needed for this. Install them yourself, at user scope.
+The factory mirrors skills from four Claude Code plugins (and a fifth source, Stitch's skills, in step 4), so the plugins have to be installed first. No project is needed for this. Install them yourself, at user scope.
 
 Run these in a normal PowerShell window, **not in a terminal opened inside Orca**. An Orca terminal sets `CLAUDE_CONFIG_DIR` to one of Orca's own Claude profiles, so the plugins would be installed there instead of in your `.claude` folder, which is where the mirror looks. If you have to use that terminal, clear the variable first (it only affects that window):
 
@@ -157,13 +158,11 @@ On macOS, `render-souls.sh` fills the placeholders in each bot's prompt from `co
 
 Use two different accounts for the Coder and the Reviewer: GitHub won't let an account approve its own pull request.
 
-The Designer's second placeholder, `{{DESIGN_BACKEND_ORDER}}`, is the order in which it tries its design backends. Replace it with the default text below, or reorder it (`stitch` is Google Stitch, which needs your key; `claude-design` is a Claude design; `prototype` is the HTML prototype, which always works and must come last):
+The Designer's second placeholder, `{{DESIGN_BACKEND_ORDER}}`, is the order in which it tries its design backends. The three backends, what each needs and how to check that the Designer can reach Claude designs are described once, in the README's [design backends](../README.md#the-designers-design-backends). Replace the placeholder with the default text below, or reorder it (`prototype` always works and must come last):
 
 ```text
 `stitch`, then `claude-design`, then `prototype`
 ```
-
-A Claude design is built from the Claude design system that your project's `CLAUDE.md` names (a line such as `Claude design system: <its name>`), else from your account's default. To check that the Designer can reach Claude designs, ask it in Orca: `Can you create a Claude design right now? Check your Artifact tools and say which design types they offer.` It should name the Design type; if not, it skips that backend and says why in its report.
 
 Leave no `{{...}}` behind. Search each file for `{{` before you save.
 
@@ -172,24 +171,23 @@ Leave no `{{...}}` behind. Search each file for `{{` before you save.
 Orca can only link a **project** to a bot as a skill source, so each mirrored skill folder has to be added to Orca as its own project first. Do this before you create the bots.
 
 1. In Orca, add `C:\Users\<you>\orca-skills\mattpocock-skills` as a project, the same way you add any local folder.
-2. Add `C:\Users\<you>\orca-skills\agent-skills` as a second, separate project.
-3. For the Designer, add `demolab`, `modern-web-guidance` and `stitch-skills` from the same folder the same way, each as its own project.
+2. Add the other four from the same folder, each as its own separate project: `agent-skills`, `demolab`, `modern-web-guidance` and `stitch-skills`.
 
 Or from PowerShell (there is no `install.sh` on Windows to do it for you):
 
 ```powershell
-foreach ($name in 'mattpocock-skills','agent-skills') {
+foreach ($name in 'mattpocock-skills','agent-skills','demolab','modern-web-guidance','stitch-skills') {
   orca repo add --path "$HOME\orca-skills\$name" --kind folder
 }
 ```
 
-For the Designer, add `demolab`, `modern-web-guidance` and `stitch-skills` the same way. Check Orca's project list first if you aren't sure a folder is already a project.
+Check Orca's project list first if you aren't sure a folder is already a project.
 
 - **Add each skill folder, not `orca-skills` itself.** The parent folder has no `.claude\skills` of its own, so linking it gives a bot nothing.
 - **They need no Setup Script and no room.** They are not code projects.
 - **Never edit them.** The hourly task overwrites their contents.
 
-**Check it worked:** both projects appear in Orca's project list, and each folder holds skills: `Get-ChildItem $HOME\orca-skills\mattpocock-skills\.claude\skills` lists skill folders, and so does the same for `agent-skills`. If a folder is missing or empty, go back to step 4.
+**Check it worked:** all five projects (`mattpocock-skills`, `agent-skills`, `demolab`, `modern-web-guidance`, `stitch-skills`) appear in Orca's project list, and each folder holds skills: `Get-ChildItem $HOME\orca-skills\*\.claude\skills | ForEach-Object { "$($_.FullName): $((Get-ChildItem $_.FullName).Count) skills" }` lists all five with a count above zero. If a folder is missing or empty, go back to step 4.
 
 ## 8. Create the bots and rooms in Orca
 
@@ -270,7 +268,7 @@ Each prints the version it mirrored. The last one fetches Stitch's newest skills
 
 ## Uninstalling
 
-First, in Orca, unlink the skill projects (`mattpocock-skills` and `agent-skills`) from each bot and remove them from Orca, so Orca never points at a folder that is gone. Then:
+First, in Orca, unlink the skill projects from each bot and remove all five from Orca (`mattpocock-skills`, `agent-skills`, `demolab`, `modern-web-guidance` and `stitch-skills`), and remove the MCP servers you added (`orca bot tools rm chrome-devtools --bot Reviewer`, and `orca bot tools rm stitch --bot Designer` if you added Stitch), so Orca never points at a folder or server that is gone. Then:
 
 ```powershell
 Unregister-ScheduledTask -TaskName 'orca-skill-sync mattpocock-skills' -Confirm:$false
@@ -291,8 +289,8 @@ You are the first person to follow this on real Windows. Tick each one, and open
 - [ ] **Mirror produced.** After step 4, `Get-ChildItem $HOME\orca-skills\mattpocock-skills\.claude\skills` lists skill folders, and `Get-Content $HOME\orca-skills\mattpocock-skills\.plugin-version` prints a version. Same for the other three plugins, and for `stitch-skills`, whose `.plugin-version` is a short commit id.
 - [ ] **Scripts run on Windows PowerShell 5.1, not just 7.** Step 4 ran with `powershell.exe`, which is 5.1, without errors.
 - [ ] **Scheduled task ran.** After step 5, `LastTaskResult` is `0` for all five tasks, and still `0` after the next full hour.
-- [ ] **Skill folders added as projects.** After step 7, both `mattpocock-skills` and `agent-skills` appear in Orca's project list, each with skills under `.claude\skills`.
-- [ ] **Skill projects linked to each bot.** After step 8, the Planner has `mattpocock-skills` only, and the Coder and Reviewer have both.
+- [ ] **Skill folders added as projects.** After step 7, all five (`mattpocock-skills`, `agent-skills`, `demolab`, `modern-web-guidance`, `stitch-skills`) appear in Orca's project list, each with skills under `.claude\skills`.
+- [ ] **Skill projects linked to each bot.** After step 8, each bot has the skill projects in the table in step 8 (the Planner `mattpocock-skills` only; the Designer `demolab`, `modern-web-guidance` and `stitch-skills`; the Coder and Reviewer `mattpocock-skills`, `agent-skills` and `modern-web-guidance`).
 - [ ] **Bots list their skills.** Each bot answers the `List the skills you can use.` check in step 8 correctly.
 - [ ] **A new worktree was set up.** Create a worktree in Orca for a repo with a lockfile. Its Setup Script output ends with `orca-worktree-setup: done in ...s`, and `node_modules` is there without a long install.
 - [ ] **The Setup Script command worked in Orca as written.** The command in step 8 is the whole Setup Script. If it fails, note the error.

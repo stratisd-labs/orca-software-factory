@@ -126,7 +126,7 @@ Test-Case 'no doc says the hourly job keeps plugins on their latest versions, an
 Test-Case 'both uninstall sections say to unlink and remove the skill projects first' {
   $r = $readme.Substring($readme.IndexOf('## Uninstalling'))
   $g = $guide.Substring($guide.IndexOf('## Uninstalling'))
-  foreach ($doc in @($r, $g)) { Assert-Match $doc 'unlink.*remove (those two projects|them) from Orca' 'unlink and remove first' }
+  foreach ($doc in @($r, $g)) { Assert-Match $doc 'unlink.*remove (all five( projects)?|them) from Orca' 'unlink and remove first' }
 }
 
 Test-Case 'the CHANGELOG notes Windows support' {
@@ -187,12 +187,71 @@ Test-Case 'the guides explain the design backend order and how to check Claude d
   foreach ($text in @('DESIGN_BACKENDS', 'claude-design', 'Can you create a Claude design right now?')) {
     Assert-True ($readme.Contains($text)) "README lacks: $text"
   }
-  foreach ($text in @('{{DESIGN_BACKEND_ORDER}}', '`stitch`, then `claude-design`, then `prototype`', 'Can you create a Claude design right now?')) {
+  foreach ($text in @('{{DESIGN_BACKEND_ORDER}}', '`stitch`, then `claude-design`, then `prototype`', '../README.md#the-designers-design-backends')) {
     Assert-True ($guide.Contains($text)) "Windows guide lacks: $text"
   }
   $designer = [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') 'designer') 'SOUL.md'))
   foreach ($text in @('{{DESIGN_BACKEND_ORDER}}', 'claude-design.md', "the repo's CLAUDE.md names", 'always available, and the last fallback', 'why each earlier one')) {
     Assert-True ($designer.Contains($text)) "Designer prompt lacks: $text"
+  }
+}
+
+function Get-DocSection([string]$text, [string]$start, [string]$end) {
+  $from = $text.IndexOf($start)
+  Assert-True ($from -ge 0) "no heading starting '$start'"
+  $to = $text.IndexOf($end, $from + $start.Length)
+  Assert-True ($to -gt $from) "no heading '$end' after '$start'"
+  return $text.Substring($from, $to - $from)
+}
+
+Test-Case 'every skill folder in the bots settings and the config is in the setup and uninstall steps' {
+  $names = @()
+  foreach ($yaml in Get-ChildItem -LiteralPath (Join-Path $repo 'bots') -Recurse -Filter 'bot.yaml') {
+    $names += [regex]::Matches([System.IO.File]::ReadAllText($yaml.FullName), '~/orca-skills/([\w-]+)') | ForEach-Object { $_.Groups[1].Value }
+  }
+  $config = [System.IO.File]::ReadAllText((Join-Path $repo 'config.example.env'))
+  $names += [regex]::Matches($config, '(?m)^SKILL_PLUGINS="([^"]*)"') | ForEach-Object { $_.Groups[1].Value -split '\s+' | Where-Object { $_ } | ForEach-Object { ($_ -split '@')[0] } }
+  $names += [regex]::Matches($config, '(?m)^SKILL_GIT_SOURCES="([^"]*)"') | ForEach-Object { $_.Groups[1].Value -split '\s+' | Where-Object { $_ } | ForEach-Object { ($_ -split '=')[0] } }
+  $names = $names | Sort-Object -Unique
+  Assert-True ($names.Count -ge 5) "found only $($names.Count) skill folders: $($names -join ', ')"
+  $sections = @{
+    'README setup step' = (Get-DocSection $readme '### 4. Add the skill folders' '### 5.')
+    'README uninstall' = (Get-DocSection $readme '## Uninstalling' '## Troubleshooting')
+    'Windows setup step' = (Get-DocSection $guide '## 7. Add the skill folders' '## 8.')
+    'Windows uninstall' = (Get-DocSection $guide '## Uninstalling' '## First-user checklist')
+  }
+  foreach ($label in $sections.Keys) {
+    foreach ($name in $names) {
+      Assert-True ($sections[$label].Contains($name)) "$name is a skill folder in the settings but is missing from the $label"
+    }
+  }
+}
+
+Test-Case 'the bot tables in the README and the guide match the bots settings' {
+  $all = @('mattpocock-skills', 'agent-skills', 'demolab', 'modern-web-guidance', 'stitch-skills')
+  foreach ($dir in Get-ChildItem -LiteralPath (Join-Path $repo 'bots') -Directory) {
+    $yaml = [System.IO.File]::ReadAllText((Join-Path $dir.FullName 'bot.yaml'))
+    $linked = @([regex]::Matches($yaml, '~/orca-skills/([\w-]+)') | ForEach-Object { $_.Groups[1].Value })
+    $bot = $dir.Name.Substring(0, 1).ToUpper() + $dir.Name.Substring(1)
+    $rows = @{
+      'README' = ($readme -split "`n" | Where-Object { $_.StartsWith("| ``$bot`` | Claude Code |") })
+      'Windows guide' = ($guide -split "`n" | Where-Object { $_.Trim().StartsWith("| ``$bot`` | ``") } | Select-Object -First 1)
+    }
+    foreach ($label in $rows.Keys) {
+      $row = ([string]$rows[$label] -split '\*\*Not')[0]
+      Assert-True ($row.Length -gt 0) "no row for $bot in the $label table"
+      foreach ($name in $all) {
+        if ($linked -contains $name) { Assert-True ($row.Contains($name)) "$bot links $name in bot.yaml but the $label row lacks it" }
+        else { Assert-True (-not $row.Contains("``$name``")) "$bot does not link $name in bot.yaml but the $label row lists it" }
+      }
+    }
+  }
+}
+
+Test-Case 'no doc still says two plugins, two projects or three bots' {
+  foreach ($doc in @($readme, $guide, $trouble)) {
+    Assert-True (-not ($doc -match '(?i)\bboth (plugins|projects)\b|\b(the|those|these) two (skill )?(plugins|projects)\b|\btwo Claude Code plugins\b')) 'a doc still says two/both plugins or projects'
+    Assert-True (-not ($doc -match '(?i)three (working |claude code )?bots')) 'a doc still says three bots'
   }
 }
 

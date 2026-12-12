@@ -1,6 +1,6 @@
 # Orca Software Factory
 
-Three Claude Code bots in [Orca](https://orca.dev) that take a feature from idea to pull request: a **Planner** that grills you and writes the spec, a **Coder** that builds it on a branch, and a **Reviewer** that checks the branch before any PR exists.
+Four Claude Code bots in [Orca](https://orca.dev) that take a feature from idea to pull request: a **Planner** that grills you and writes the spec, a **Designer** that designs the screens when the spec has UI, a **Coder** that builds it on a branch, and a **Reviewer** that checks the branch before any PR exists.
 
 This repo is the factory itself: the bots' prompts, their model choices, and the scripts that keep their skills and worktrees ready. You clone it once per machine. Projects the factory works on start from [factory-repo-template](https://github.com/stratisd-labs/factory-repo-template).
 
@@ -39,8 +39,11 @@ Why it's built this way, and how it fails, is in [ARCHITECTURE.md](ARCHITECTURE.
 - [Orca](https://orca.dev) with Bots enabled
 - [Claude Code](https://code.claude.com), signed in
 - [GitHub CLI](https://cli.github.com) signed in to every account the bots act as
+- `git` (it downloads Stitch's skills)
+- [Node.js](https://nodejs.org) 22 or newer and Google Chrome: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need Node.js, and the Reviewer's Chrome DevTools server needs both. `install.sh` only warns if Node.js is missing, so you can add them later
+- Optional: a Google Stitch API key (`STITCH_API_KEY` in `config.env`), and a Claude account that can make Claude designs; see [the Designer's design backends](#the-designers-design-backends)
 
-No project has to exist first. `install.sh` installs the two skill plugins itself, at user scope, so they stay enabled in your own Claude Code sessions too.
+No project has to exist first. `install.sh` installs the four skill plugins (`mattpocock-skills`, `agent-skills`, `demolab`, `modern-web-guidance`) itself, at user scope, so they stay enabled in your own Claude Code sessions too, and downloads the fifth skill source, Stitch's design skills (`stitch-skills`), which is not a plugin. Together they make the five skill folders in `~/orca-skills`.
 
 ## Setup
 
@@ -71,11 +74,17 @@ This:
 - starts an hourly launchd job per plugin and per git source that mirrors its skills into `~/orca-skills/<name>/.claude/skills`
 - warns, without stopping, if Node.js 22 or newer isn't installed: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need it
 - never prints `STITCH_API_KEY`, the optional Stitch key in `config.env`: it only says whether one is set
-- sets up Orca for the bots that **already exist** there: it adds each skill folder as a project, sets each bot's model from its `bots/<bot>/bot.yaml` (`model_id`), registers the bots' MCP servers, and renders the prompts and names each bot whose prompt changed since the last run (Orca's command line can't write a prompt, so you paste it). **It names a changed prompt on every run until you confirm it**: after pasting, run `./scripts/install.sh --prompts-pasted`, which records the pasted prompts (the script can't read what is in Orca, so it takes your word). The names are also listed in `~/.local/state/orca-software-factory/prompts/prompts-to-paste.log`, which the confirmation clears. Bots you haven't created yet are skipped and named. Without Orca's command line it warns, lists these steps for you to do by hand, and carries on
+- sets up Orca for the bots that **already exist** there: it adds each of the five skill folders as a project, sets each bot's model from its `bots/<bot>/bot.yaml` (`model_id`), registers the bots' MCP servers, and renders the prompts and names each bot whose prompt changed since the last run (Orca's command line can't write a prompt, so you paste it). **It names a changed prompt on every run until you confirm it**: after pasting, run `./scripts/install.sh --prompts-pasted`, which records the pasted prompts (the script can't read what is in Orca, so it takes your word). The names are also listed in `~/.local/state/orca-software-factory/prompts/prompts-to-paste.log`, which the confirmation clears. Bots you haven't created yet are skipped and named. Without Orca's command line it warns, lists these steps for you to do by hand, and carries on
 
-**The order is: run `install.sh`, create the bots by hand, run `install.sh` again, paste the prompts it names, then link each bot's skill folders by hand.** Creating the bots, pasting the prompts it names and linking their skill folders are the only Orca steps the script can't do.
+**That is everything `install.sh` does. You do three things by hand**, because Orca's command line can't do them:
 
-The Designer's skills are `demolab` and `modern-web-guidance` (Google's plugins) and `stitch-skills`. If your `config.env` predates them, copy the `SKILL_PLUGINS`, `SKILL_MARKETPLACES` and `SKILL_GIT_SOURCES` lines from `config.example.env`, then run `./scripts/install.sh` again.
+1. **Create the four bots** in Orca, with their exact names (step 5).
+2. **Paste each prompt** that `install.sh` names, then run `./scripts/install.sh --prompts-pasted` (step 5).
+3. **Link each bot's skill folders** to it (step 5).
+
+The order is: run `install.sh`, create the bots, run `install.sh` again (it now finds the bots: models, MCP servers and prompts), paste the prompts it names, then link the skill folders.
+
+The Designer's skills are `demolab` and `modern-web-guidance` (Google's plugins) and `stitch-skills`; the Coder and the Reviewer also link `modern-web-guidance`. If your `config.env` predates them, copy the `SKILL_PLUGINS`, `SKILL_MARKETPLACES` and `SKILL_GIT_SOURCES` lines from `config.example.env`, then run `./scripts/install.sh` again.
 
 **If you delete the clone later:** the hourly sync jobs and worktree setup keep working, because they run from `~/bin` and write to `~/orca-skills`, and the pasted prompts live in Orca. Updating and uninstalling need the clone and your `config.env` (`git pull`, `install.sh`, `render-souls.sh`, `install.sh --uninstall`). `config.env` is git-ignored, so deleting the folder deletes it too: keep a copy somewhere first.
 
@@ -94,23 +103,22 @@ This fills the placeholders in `bots/*/SOUL.md` from `config.env` and writes the
 Orca can only link a **project** to a bot as a skill source, so each mirrored skill folder has to be added to Orca as its own project first. `./scripts/install.sh` already did this for you if Orca was running; check that the projects are in Orca's project list, and otherwise add them as below.
 
 1. In Orca, add `~/orca-skills/mattpocock-skills` as a project, the same way you add any local folder.
-2. Add `~/orca-skills/agent-skills` as a second, separate project.
-3. For the Designer, add `~/orca-skills/demolab`, `~/orca-skills/modern-web-guidance` and `~/orca-skills/stitch-skills` the same way, each as its own project.
+2. Add the other four, each as its own separate project: `~/orca-skills/agent-skills`, `~/orca-skills/demolab`, `~/orca-skills/modern-web-guidance` and `~/orca-skills/stitch-skills`.
 
-Or from a terminal: `orca repo add --path ~/orca-skills/mattpocock-skills`, then the same for each other folder.
+Or from a terminal, once for each of the five folders: `orca repo add --path ~/orca-skills/mattpocock-skills --kind folder`.
 
 - **Add each skill folder, not `~/orca-skills` itself.** The parent folder has no `.claude/skills` of its own, so linking it gives a bot nothing.
 - **They need no Setup Script and no room.** They are not code projects.
 - **Never edit them.** The hourly sync overwrites their contents.
 
-**Check it worked:** both projects appear in Orca's project list, and each folder holds skills: `ls ~/orca-skills/mattpocock-skills/.claude/skills` lists skill folders, and so does the same for `agent-skills`. If a folder is missing or empty, the install in step 2 didn't mirror it: run `~/bin/orca-skill-sync.sh` for that plugin or re-run `./scripts/install.sh`.
+**Check it worked:** all five projects (`mattpocock-skills`, `agent-skills`, `demolab`, `modern-web-guidance`, `stitch-skills`) appear in Orca's project list, and each folder holds skills: `for d in ~/orca-skills/*/; do echo "$d: $(ls "$d.claude/skills" | wc -l) skills"; done` lists all five with a count above zero. If a folder is missing or empty, the install in step 2 didn't mirror it: run `~/bin/orca-skill-sync.sh` for that plugin or re-run `./scripts/install.sh`.
 
 ### 5. Create the bots in Orca
 
 Create one bot per folder in `bots/`. Do these four steps for each bot, in order.
 
 1. **Create the bot** with its exact name: `Planner`, `Designer`, `Coder` or `Reviewer`. The prompts hand work to each other by `@name`.
-2. **Set the agent and model** from the table below.
+2. **Set the agent and model** from the table below. On macOS `./scripts/install.sh` sets the model for you each time you run it, once the bot exists, from `model_id` in `bots/<bot>/bot.yaml`, so only set the agent here and check the model afterwards. (Orca can't report a bot's current model, so the script sets it again on every run.) On Windows you set it by hand: see the [Windows guide](docs/windows-setup.md#8-create-the-bots-and-rooms-in-orca).
 3. **Paste the prompt.** Paste `out/<bot>/SOUL.md` as the bot's description, then check that the bot's own `SOUL.md` in Orca holds the full prompt. `bots/<bot>/bot.yaml` records the same settings for reference.
 4. **Link its skill projects** from the table below: the projects you added in step 4.
 
@@ -123,7 +131,9 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 
 > **Do not link `agent-skills` to the Planner or the Designer.** Their prompts forbid those skills, and a bot that sees them is set up wrongly. The Designer gets only `demolab`, `modern-web-guidance` and `stitch-skills`, no `mattpocock-skills` either.
 
-**The Designer's design backends.** The Designer tries three ways to make the screens, in the order of `DESIGN_BACKENDS` in `config.env` (default `stitch claude-design prototype`), and uses the first that is available:
+#### The Designer's design backends
+
+The Designer tries three ways to make the screens, in the order of `DESIGN_BACKENDS` in `config.env` (default `stitch claude-design prototype`), and uses the first that is available:
 
 | Backend | Used when | Skipped when |
 | --- | --- | --- |
@@ -133,9 +143,11 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 
 A Claude design is built from the Claude design system that your project's `CLAUDE.md` names (write a line such as `Claude design system: <its name>`), or else from your account's default one. The Designer commits screenshots of each screen and the design's link (`claude-design.md`) in the design folder, and keeps `DESIGN.md` consistent with that design system. Its approval message in the room includes the link and the screenshots. Every report says which backend it used and why each earlier one was skipped. `render-souls.sh` writes the order into the Designer's prompt, so after changing `DESIGN_BACKENDS` re-render and paste the Designer's prompt (`install.sh` names it). It stops on an unknown value, a repeated one or a `prototype` that isn't last.
 
-**Check that the Designer can reach Claude designs.** In the Designer's chat ask: `Can you create a Claude design right now? Check your Artifact tools and say which design types they offer.` It should name the Design type. If it says it has no Artifact tools or no Design type, it will skip `claude-design` and say so in its report. Claude design needs a Claude account with design artifacts and the Artifact tools in the Designer's Claude Code session; see [Troubleshooting](docs/troubleshooting.md).
+The check that the Designer can reach Claude designs: in the Designer's chat ask: `Can you create a Claude design right now? Check your Artifact tools and say which design types they offer.` It should name the Design type. If it says it has no Artifact tools or no Design type, it will skip `claude-design` and say so in its report. Claude design needs a Claude account with design artifacts and the Artifact tools in the Designer's Claude Code session; see [Troubleshooting](docs/troubleshooting.md). The Windows guide has the same setting as a placeholder to fill in by hand and links here for the rest.
 
-**The Designer's MCP servers.** The Designer designs in Stitch through an MCP server, and only when you set `STITCH_API_KEY` in `config.env`. Without a key it builds a clickable HTML prototype instead, so the key is optional. `./scripts/install.sh` registers the Stitch server on the Designer (and Chrome DevTools on the Reviewer) once both bots exist, so create the bots, then run `./scripts/install.sh` again. If it can't register a server, it prints the manual command.
+#### The Designer's MCP servers
+
+ The Designer designs in Stitch through an MCP server, and only when you set `STITCH_API_KEY` in `config.env`. Without a key it builds a clickable HTML prototype instead, so the key is optional. `./scripts/install.sh` registers the Stitch server on the Designer (and Chrome DevTools on the Reviewer) once both bots exist, so create the bots, then run `./scripts/install.sh` again. If it can't register a server, it prints the manual command.
 
 **Check what each bot can see.** In each bot's chat, ask: `List the skills you can use.` and compare:
 
@@ -211,7 +223,7 @@ The Reviewer shows you its findings and asks: approve, request changes, or comme
 - One fix round between Coder and Reviewer. A second failure labels the spec `blocked` and tags you.
 - The Coder never guesses: if the spec is unclear it comments on the issue and stops.
 - The Reviewer never fixes code and never picks a verdict on someone else's PR.
-- Each bot has an allowed list and a never list of skills, so overlapping skills from the two plugins don't both fire.
+- Each bot has an allowed list and a never list of skills, so overlapping skills from the skill sources don't both fire.
 
 Orca group rooms have no hand-off limit: a chain runs until someone presses **Stop**. The one-fix-round rule is the only automatic brake. If two bots start bouncing work back and forth, press Stop.
 
@@ -223,11 +235,14 @@ orca-software-factory/
 ├── ARCHITECTURE.md              # roles, hand-offs, state on the spec issue, brakes, failure modes
 ├── CHANGELOG.md                 # every prompt change, so behaviour changes can be traced
 ├── LICENSE
-├── config.example.env           # GitHub accounts and when each is used
+├── config.example.env           # GitHub accounts, skill sources, MCP servers, design backends
 ├── bots/
 │   ├── planner/
 │   │   ├── SOUL.md              # prompt, with {{GITHUB_*}} placeholders
 │   │   └── bot.yaml             # agent, model, skill sources (reference)
+│   ├── designer/
+│   │   ├── SOUL.md
+│   │   └── bot.yaml
 │   ├── coder/
 │   │   ├── SOUL.md
 │   │   └── bot.yaml
@@ -235,7 +250,7 @@ orca-software-factory/
 │       ├── SOUL.md
 │       └── bot.yaml
 ├── scripts/
-│   ├── install.sh               # scripts to ~/bin, installs plugins, starts skill sync
+│   ├── install.sh               # scripts to ~/bin, installs plugins, starts skill sync, sets up Orca
 │   ├── render-souls.sh          # fills placeholders, writes out/<bot>/SOUL.md
 │   ├── orca-skill-sync.sh       # mirrors a plugin's skills for the bots (launchd)
 │   ├── orca-skill-sync.ps1      # the same, for Windows (Task Scheduler)
@@ -298,12 +313,12 @@ The hourly sync still carries any plugin update you make yourself through Claude
 
 In this order, so Orca never points at a folder that is gone:
 
-1. In Orca, unlink `mattpocock-skills` and `agent-skills` from each bot, then remove those two projects from Orca.
-2. Stop the hourly jobs: `./scripts/install.sh --uninstall`. This stops the jobs only; the scripts stay in `~/bin`.
+1. In Orca, unlink the skill projects from each bot, then remove all five projects from Orca: `mattpocock-skills`, `agent-skills`, `demolab`, `modern-web-guidance` and `stitch-skills`. Also remove the MCP servers `install.sh` registered: `orca bot tools rm chrome-devtools --bot Reviewer` and, if you set a Stitch key, `orca bot tools rm stitch --bot Designer`.
+2. Stop the hourly jobs: `./scripts/install.sh --uninstall`. This stops the jobs only (one per plugin and one for Stitch's skills); the scripts stay in `~/bin`.
 3. If you want them gone, delete `~/bin/orca-skill-sync.sh` and `~/bin/orca-worktree-setup.sh`, and clear each repo's Setup Script in Orca.
-4. Delete `~/orca-skills` if you no longer want the mirrored skills.
+4. Delete `~/orca-skills` if you no longer want the mirrored skills, and `~/.cache/orca-skill-sync` (the download of Stitch's skills).
 
-The plugins themselves stay installed in Claude Code until you run `claude plugin uninstall <plugin> --scope user`.
+The four plugins themselves stay installed in Claude Code until you run `claude plugin uninstall <plugin> --scope user` for each.
 
 ## Troubleshooting
 
@@ -321,4 +336,4 @@ More in [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Credits
 
-Skills from [mattpocock/skills](https://github.com/mattpocock/skills) and [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), both MIT.
+Skills from [mattpocock/skills](https://github.com/mattpocock/skills) and [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) (both MIT), Google's [demolab](https://github.com/google-gemini/demolab), [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) and [Stitch skills](https://github.com/google-labs-code/stitch-skills).
