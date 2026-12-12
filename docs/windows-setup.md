@@ -189,14 +189,14 @@ Follow [README step 5](../README.md#5-create-the-bots-in-orca) for the four bots
 
 - **Prompt:** paste the filled-in copy from step 6, not `out\<bot>\SOUL.md`.
 - **Model:** there is no `install.sh` on Windows, so set each bot's model by hand once the bot exists, with `orca bot set --bot <name> --model <model id>`. The ids are in `bots\<bot>\bot.yaml` as `model_id` (`Planner` `claude-opus-5-5`, `Coder` `claude-sonnet-5-5`, `Reviewer` `claude-opus-5-5`, `Designer` `claude-opus-5-5`); the table is in [Models](models.md).
-- **Skill projects to link** are the ones you added in step 7 (for the Designer, also `demolab`, `modern-web-guidance` and `stitch-skills`, added the same way from `%USERPROFILE%\orca-skills`):
+- **Skill projects to link** are the ones you added in step 7 (for the Designer, also `demolab`, `modern-web-guidance` and `stitch-skills`, added the same way; the Coder and the Reviewer link `modern-web-guidance` too from `%USERPROFILE%\orca-skills`):
 
   | Bot | Link |
   | --- | --- |
   | `Planner` | `mattpocock-skills` only. **Not `agent-skills`.** |
   | `Designer` | `demolab`, `modern-web-guidance` and `stitch-skills`. **Not `agent-skills` or `mattpocock-skills`.** |
-  | `Coder` | `mattpocock-skills` and `agent-skills` |
-  | `Reviewer` | `mattpocock-skills` and `agent-skills` |
+  | `Coder` | `mattpocock-skills`, `agent-skills` and `modern-web-guidance` |
+  | `Reviewer` | `mattpocock-skills`, `agent-skills` and `modern-web-guidance` |
 
 - **Check:** in each bot's chat ask `List the skills you can use.` and compare with [the README's table](../README.md#5-create-the-bots-in-orca) (the Designer should report `gemini-frontend-design`, `modern-web-guidance` and Stitch's design skills (for example `extract-design-md`)). Skills that only start when you type their slash command (`to-spec`, `to-tickets`, `grill-with-docs`, `grill-me` for the Planner; `implement`, `implement-spec` for the Coder) show as linked but not startable. That is expected.
 

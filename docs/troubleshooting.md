@@ -145,11 +145,14 @@ Unlink the skill projects from each bot and remove them from Orca first, then:
 **Two bots keep handing work back and forth**
 Press **Stop** in the room. Orca puts no limit on hand-offs; the one-fix-round rule in the prompts is the only brake. Check whether a prompt was changed and lost that rule.
 
+**A UI spec went straight to the Coder, or a plain spec went to the Designer**
+The Planner routes by the `frontend: true` label on the tickets. Check the labels on the spec's tickets, and that the Planner's prompt is the new one (re-render and paste it).
+
 **The Planner hands off without asking**
 Its prompt lost the "Always ask this, every time" line, or the request read like an order to build. Re-render and paste its prompt.
 
 **The Designer stops with "Modern Web Guidance is missing"**
-Its prompt makes the lookup a required step, so it stops when it can't do it. Check that `modern-web-guidance` is linked to the Designer (`~/orca-skills/modern-web-guidance/.claude/skills` has skills) and that Node.js 22 or newer is installed.
+Its prompt makes the lookup a required step, so it stops when it can't do it. Check that `modern-web-guidance` is linked to the Designer, the Coder and the Reviewer (`~/orca-skills/modern-web-guidance/.claude/skills` has skills) and that Node.js 22 or newer is installed.
 
 **The Designer builds an HTML prototype, not Stitch screens**
 No Stitch key is configured, so it fell back, as designed. Set `STITCH_API_KEY` in `config.env`, create the Designer in Orca and run `./scripts/install.sh` again so the Stitch server is registered, then ask it to redo the screens.

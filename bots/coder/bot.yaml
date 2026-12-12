@@ -18,6 +18,7 @@ soul: bots/coder/SOUL.md
 skill_sources:
   - ~/orca-skills/mattpocock-skills
   - ~/orca-skills/agent-skills
+  - ~/orca-skills/modern-web-guidance
 
 rooms: every "<project> build" room
 

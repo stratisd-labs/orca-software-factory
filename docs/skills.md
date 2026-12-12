@@ -55,6 +55,7 @@ Every bot can see every mirrored skill. What a bot actually uses is decided by i
 | `diagnosing-bugs` | A test fails and the cause isn't obvious. |
 | `codebase-design` | A ticket adds or reshapes a module. |
 | `frontend-ui-engineering` | Every UI change. |
+| `modern-web-guidance` | Required before any `frontend: true` ticket. The guide IDs go in its hand-off. |
 | `source-driven-development` | Before using a framework API it's unsure of. |
 | `pr` | Only after the Reviewer posts APPROVED. |
 | The repo's own skills | Always. They win over the plugins. |
@@ -71,7 +72,9 @@ Every bot can see every mirrored skill. What a bot actually uses is decided by i
 | The repo's own skills | Always, as the standards. |
 | `security-and-hardening` | The diff touches auth, user input, secrets, tokens or external calls. |
 | `accessibility-engineering` | The diff touches UI. |
-| Playwright recording | The diff touches UI. |
+| Chrome DevTools (MCP tools) | The diff touches UI: opens each changed screen, compares it with the design and `DESIGN.md`, checks the console and performance, posts screenshots. |
+| `modern-web-guidance` | The diff touches UI: checks the code against the guide IDs the Coder listed. No IDs is a FAIL. |
+| Playwright video | Only when the spec asks for one. |
 
 **Never:** `code-review-and-quality` (`code-review` replaces it), `tdd`, `diagnosing-bugs`, `implement`, `implement-spec`, any grilling skill. The Reviewer reports; it doesn't fix.
 

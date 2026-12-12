@@ -160,4 +160,24 @@ Test-Case 'the Designer prompt has the required steps' {
   }
 }
 
+Test-Case 'the prompts route UI specs through the Designer' {
+  $soul = { param($n) [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') $n) 'SOUL.md')) }
+  $planner = & $soul 'planner'; $coder = & $soul 'coder'; $reviewer = & $soul 'reviewer'
+  foreach ($needle in @('Planner: forwarded to Designer', '@Designer design spec #<issue>', 'frontend: true', 'Forward to the coder now, or leave it as a ticket?')) {
+    Assert-True ($planner.Contains($needle)) "the Planner prompt lacks: $needle"
+  }
+  foreach ($needle in @('Designer: design ready at <sha>', 'Modern Web Guidance', 'guide IDs', 'this is a resume')) {
+    Assert-True ($coder.Contains($needle)) "the Coder prompt lacks: $needle"
+  }
+  foreach ($needle in @('guide IDs', 'Chrome DevTools', 'DESIGN.md', 'screenshots', 'only when the spec asks', 'Mode 1 only', 'Mode 2: there is no approved design')) {
+    Assert-True ($reviewer.Contains($needle)) "the Reviewer prompt lacks: $needle"
+  }
+  foreach ($bot in @('coder', 'reviewer')) {
+    $yaml = [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') $bot) 'bot.yaml'))
+    Assert-True ($yaml.Contains('~/orca-skills/modern-web-guidance')) "$bot does not link modern-web-guidance"
+    Assert-True ($readme -match ('`' + (Get-Culture).TextInfo.ToTitleCase($bot) + '`[^\n]*`modern-web-guidance`')) "README table does not link modern-web-guidance to $bot"
+    Assert-True ($guide -match ('`' + (Get-Culture).TextInfo.ToTitleCase($bot) + '`[^\n]*`modern-web-guidance`')) "guide table does not link modern-web-guidance to $bot"
+  }
+}
+
 Complete-Tests

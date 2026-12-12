@@ -22,12 +22,12 @@ You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
 
 1. **Planner** reads the repo's `CLAUDE.md`, `GLOSSARY.md` and ADRs, grills you one question at a time, then publishes a spec and tickets using the repo's issue templates. It labels the spec size (S/M/L) and always asks before handing off.
 2. **Coder** checks nobody else owns the spec, builds on branch `spec-<issue>`, runs only the tests it affects, and hands the branch to the Reviewer. No PR yet.
-3. **Reviewer** checks out the branch, builds and tests it locally, reviews it against the spec, and records a Playwright video for UI changes. One fix round, then it approves or blocks and tags you.
+3. **Reviewer** checks out the branch, builds and tests it locally, reviews it against the spec, and, for UI changes, opens each changed screen in Chrome DevTools and posts screenshots (a Playwright video only when the spec asks). One fix round, then it approves or blocks and tags you.
 4. On approval the **Coder** opens the PR. CI is the final gate. You merge.
 
 Every step leaves a comment on the spec issue, so the issue is the record of where a task stands. Bots read it to resume after a crash, and the Coder posts a timing summary from those timestamps when it opens the PR.
 
-A fourth bot, the **Designer**, sits between the Planner and the Coder for specs with a UI ticket. It writes or updates `DESIGN.md`, looks up Modern Web Guidance, designs the screens (in Stitch when you set a key, otherwise as a clickable HTML prototype on the branch), and hands to the Coder only after you approve the design. It never writes production code. Create it as described in step 5. The Planner forwards UI specs to it once the routing change lands (spec #28, ticket #31); until then, mention `@Designer design spec #<issue>` yourself.
+A fourth bot, the **Designer**, sits between the Planner and the Coder for specs with a UI ticket. It writes or updates `DESIGN.md`, looks up Modern Web Guidance, designs the screens (in Stitch when you set a key, otherwise as a clickable HTML prototype on the branch), and hands to the Coder only after you approve the design. It never writes production code. Create it as described in step 5. The Planner forwards a spec with a `frontend: true` ticket to it ("@Designer design spec #<issue>"), and any other spec straight to the Coder. The Coder continues on the Designer's branch, looks up Modern Web Guidance for each UI ticket and lists the guide IDs; the Reviewer fails UI work that lists none.
 
 The Reviewer has a second mode: give it any PR link and it reviews someone else's work, shows you the evidence, and submits the review only after you choose approve, request changes or comment.
 
@@ -118,8 +118,8 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 | --- | --- | --- | --- |
 | `Planner` | Claude Code | Opus 5.5 | `mattpocock-skills` |
 | `Designer` | Claude Code | Opus 5.5 | `demolab`, `modern-web-guidance`, `stitch-skills` |
-| `Coder` | Claude Code | Sonnet 5.5 | `mattpocock-skills`, `agent-skills` |
-| `Reviewer` | Claude Code | Opus 5.5 | `mattpocock-skills`, `agent-skills` |
+| `Coder` | Claude Code | Sonnet 5.5 | `mattpocock-skills`, `agent-skills`, `modern-web-guidance` |
+| `Reviewer` | Claude Code | Opus 5.5 | `mattpocock-skills`, `agent-skills`, `modern-web-guidance` |
 
 > **Do not link `agent-skills` to the Planner or the Designer.** Their prompts forbid those skills, and a bot that sees them is set up wrongly. The Designer gets only `demolab`, `modern-web-guidance` and `stitch-skills`, no `mattpocock-skills` either.
 
@@ -131,8 +131,8 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 | --- | --- |
 | `Planner` | `grilling`, `domain-modeling`, `codebase-design`, `prototype` |
 | `Designer` | `gemini-frontend-design`, `modern-web-guidance`, and Stitch's design skills (for example `extract-design-md`, `generate-design`) |
-| `Coder` | `tdd`, `diagnosing-bugs`, `codebase-design`, `pr`, `frontend-ui-engineering`, `source-driven-development` |
-| `Reviewer` | `code-review`, `security-and-hardening`, `accessibility-engineering` |
+| `Coder` | `tdd`, `diagnosing-bugs`, `codebase-design`, `pr`, `frontend-ui-engineering`, `source-driven-development`, `modern-web-guidance` |
+| `Reviewer` | `code-review`, `security-and-hardening`, `accessibility-engineering`, `modern-web-guidance` |
 
 Some skills show as linked but can't be started by the bot itself: they only start when you type their slash command in the bot's chat. For the Planner these are `to-spec`, `to-tickets`, `grill-with-docs` and `grill-me`; for the Coder, `implement` and `implement-spec`. A bot that lists them as "linked but not startable" is set up correctly.
 
@@ -178,6 +178,8 @@ Stay for the grilling. When the spec is ready the Planner asks whether to forwar
 ```plaintext
 @Coder implement spec #42 (size S)
 ```
+
+**A spec with a UI ticket.** The Planner forwards it to the Designer instead (`@Designer design spec #42 (size M)`). The Designer shows you the screens and asks "Approve the design, or what should change?". After you approve it comments "Designer: design ready at <sha>" and hands to the Coder, which builds on the Designer's branch. The Reviewer opens the built screens in Chrome and compares them with the design.
 
 **Review someone else's PR.**
 
