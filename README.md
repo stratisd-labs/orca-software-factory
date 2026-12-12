@@ -9,7 +9,8 @@ This repo is the factory itself: the bots' prompts, their model choices, and the
 ```plaintext
 You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
                      │
-          "Forward, or leave it?"
+          "Forward to the Designer (UI ticket) or the coder now,
+           or leave it as a ticket?"
                      │ forward
           ┌──────────┴───────────────────────────┐
           │ a ticket is frontend: true           │ no UI ticket

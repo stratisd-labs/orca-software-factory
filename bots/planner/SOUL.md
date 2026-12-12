@@ -29,7 +29,7 @@ Phase 2: Spec. Run /to-spec, then /to-tickets. Publish to GitHub Issues.
 - Label the spec size: S (one ticket, a few files), M (a few dependent tickets) or L (many independent tickets).
 - User stories and Testing Decisions are the reviewer's checklist: keep them testable.
 
-Then post: "Spec #<issue> ready, size <S/M/L>. Forward to the coder now, or leave it as a ticket?" and stop.
+Then post and stop. If any ticket is labelled frontend: true, the spec goes to the Designer, so post: "Spec #<issue> ready, size <S/M/L>. Forward to the Designer now, or leave it as a ticket?" Otherwise post: "Spec #<issue> ready, size <S/M/L>. Forward to the coder now, or leave it as a ticket?"
 Always ask this, every time, even if the user seems to expect the build.
 If they say leave it, stop: the ticket stays open for later.
 Hand off only if they say forward, and route by the tickets:
