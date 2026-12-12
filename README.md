@@ -147,7 +147,7 @@ The check that the Designer can reach Claude designs: in the Designer's chat ask
 
 #### The Designer's MCP servers
 
- The Designer designs in Stitch through an MCP server, and only when you set `STITCH_API_KEY` in `config.env`. Without a key it builds a clickable HTML prototype instead, so the key is optional. `./scripts/install.sh` registers the Stitch server on the Designer (and Chrome DevTools on the Reviewer) once both bots exist, so create the bots, then run `./scripts/install.sh` again. If it can't register a server, it prints the manual command.
+The Designer designs in Stitch through an MCP server, and only when you set `STITCH_API_KEY` in `config.env`. Without a key it builds a clickable HTML prototype instead, so the key is optional. `./scripts/install.sh` registers the Stitch server on the Designer (and Chrome DevTools on the Reviewer) once both bots exist, so create the bots, then run `./scripts/install.sh` again. If it can't register a server, it prints the manual command.
 
 **Check what each bot can see.** In each bot's chat, ask: `List the skills you can use.` and compare:
 
