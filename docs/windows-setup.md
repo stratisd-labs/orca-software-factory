@@ -1,6 +1,6 @@
 # Windows setup
 
-> **Not yet tested on Windows.** The Windows scripts are tested on macOS under PowerShell 7, with a check that they use nothing Windows PowerShell 5.1 lacks. Nobody has run this guide on a real Windows machine yet. If you are the first, work through the [first-user checklist](#first-user-checklist) at the end and report what broke.
+> **Tested on Windows** by colleagues. The scripts are also tested on macOS under PowerShell 7, with a check that they use nothing Windows PowerShell 5.1 lacks. If something breaks for you, the [first-user checklist](#first-user-checklist) at the end helps you pin down where, and report it.
 
 This takes you from nothing to four working bots (Planner, Designer, Coder, Reviewer) on Windows 10 or 11 without running any bash script. It follows the same steps as the macOS setup in the [README](../README.md#setup), with PowerShell scripts and Task Scheduler in place of `install.sh` and launchd.
 

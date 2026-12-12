@@ -59,7 +59,7 @@ macOS ships bash 3.2. The scripts are written for it, but if you hit something t
 
 ## Windows
 
-The Windows path is [not yet tested on Windows](windows-setup.md). Start with the symptom.
+The Windows path ([guide](windows-setup.md)) has been tested on Windows by colleagues. Start with the symptom.
 
 **Plugin cache missing: `orca-skill-sync: no installed versions under ...`**
 The mirror copies from Claude Code's plugin cache, which only fills when a plugin is installed. Install the plugins as in step 2 of the guide (`claude plugin marketplace add addyosmani/agent-skills`, then `claude plugin install mattpocock-skills@claude-plugins-official --scope user`, `claude plugin install agent-skills@addy-agent-skills --scope user`, and the same for `demolab` and `modern-web-guidance`). Stitch's skills are not a plugin: the mirror downloads them with `git`. Then check `Get-ChildItem $HOME\.claude\plugins\cache`: it should list a folder for the plugin's marketplace, with the plugin in it. If the folder is somewhere else on your machine, pass `-CacheRoot <that folder>` to the mirror and add it to the scheduled task's arguments.

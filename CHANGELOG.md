@@ -8,7 +8,7 @@ After changing a prompt: run `./scripts/render-souls.sh`, paste the bot's new `S
 
 ## [1.0.0] - 2026-12-13
 
-First release with the Designer bot, the design backends, an `install.sh` that sets up Orca, per-bot MCP servers and the Claude workflows for GitHub. Not yet tested: the Windows path, and a real Claude design run.
+First release with the Designer bot, the design backends, an `install.sh` that sets up Orca, per-bot MCP servers and the Claude workflows for GitHub. Not yet tested: a real Claude design run.
 
 ### Fixed
 

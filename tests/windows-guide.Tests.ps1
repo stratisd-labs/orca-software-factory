@@ -7,8 +7,8 @@ $readme = [System.IO.File]::ReadAllText((Join-Path $repo 'README.md'))
 $trouble = [System.IO.File]::ReadAllText((Join-Path (Join-Path $repo 'docs') 'troubleshooting.md'))
 $changelog = [System.IO.File]::ReadAllText((Join-Path $repo 'CHANGELOG.md'))
 
-Test-Case 'the guide is marked not yet tested on Windows, at the top' {
-  Assert-Match (($guide -split "`n" | Select-Object -First 4) -join "`n") 'Not yet tested on Windows' 'banner'
+Test-Case 'the guide says at the top that it was tested on Windows' {
+  Assert-Match (($guide -split "`n" | Select-Object -First 4) -join "`n") 'Tested on Windows' 'banner'
 }
 
 Test-Case 'every Windows script in scripts\ is named in the guide, and exists' {
