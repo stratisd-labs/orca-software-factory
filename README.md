@@ -41,7 +41,7 @@ Why it's built this way, and how it fails, is in [ARCHITECTURE.md](ARCHITECTURE.
 
 ## Requirements
 
-- macOS (the background jobs use launchd), or Windows 10 or 11 with the [Windows guide](docs/windows-setup.md) instead of `install.sh`. The Windows path is not yet tested on Windows.
+- macOS (the background jobs use launchd), or Windows 10 or 11 with the [Windows guide](docs/windows-setup.md) instead of `install.sh`. The Windows path has been tested on Windows.
 - [Orca](https://orca.dev) with Bots enabled
 - [Claude Code](https://code.claude.com), signed in
 - [GitHub CLI](https://cli.github.com) signed in to every account the bots act as
