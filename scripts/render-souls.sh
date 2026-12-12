@@ -87,6 +87,7 @@ export GITHUB_IDENTITY GITHUB_REVIEWER_IDENTITY
 # DESIGN_BACKENDS is optional: a config.env from before it existed gets the default.
 # The prototype is always the last fallback, so it is added when left out.
 backends=()
+set -f  # no file-name expansion of the words below (a value like * is an error, not a file list)
 for b in ${DESIGN_BACKENDS:-stitch claude-design prototype}; do
   case "$b" in
     stitch|claude-design|prototype) ;;
@@ -97,6 +98,7 @@ for b in ${DESIGN_BACKENDS:-stitch claude-design prototype}; do
   done
   backends+=("$b")
 done
+set +f
 has_prototype=0
 for b in "${backends[@]}"; do if [[ "$b" == prototype ]]; then has_prototype=1; fi; done
 if (( has_prototype == 0 )); then backends+=(prototype); fi
