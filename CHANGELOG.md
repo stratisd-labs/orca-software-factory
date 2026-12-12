@@ -6,6 +6,10 @@ After changing a prompt: run `./scripts/render-souls.sh`, paste the bot's new `S
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-13
+
+First release with the Designer bot, the design backends, an `install.sh` that sets up Orca, per-bot MCP servers and the Claude workflows for GitHub. Not yet tested: the Windows path, and a real Claude design run.
+
 ### Fixed
 
 - `install.sh` runs its `claude plugin` commands without `CLAUDE_CONFIG_DIR`, so plugins always land in `~/.claude`, the folder it checks and the sync jobs read, even from a terminal opened inside Orca. It prints one line when it ignores the variable.
@@ -52,3 +56,6 @@ First version.
 - Projects with several repos: one room per project, the spec in the lead repo, one repo per hand-off.
 - Allowed and never-used skill lists for each bot, across mattpocock/skills and addyosmani/agent-skills.
 - `scripts/install.sh`, `scripts/render-souls.sh`, `scripts/orca-skill-sync.sh`, `scripts/orca-worktree-setup.sh`.
+
+[Unreleased]: https://github.com/stratisd-labs/orca-software-factory/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/stratisd-labs/orca-software-factory/releases/tag/v1.0.0
