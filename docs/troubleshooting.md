@@ -154,6 +154,15 @@ Its prompt lost the "Always ask this, every time" line, or the request read like
 **The Designer stops with "Modern Web Guidance is missing"**
 Its prompt makes the lookup a required step, so it stops when it can't do it. Check that `modern-web-guidance` is linked to the Designer, the Coder and the Reviewer (`~/orca-skills/modern-web-guidance/.claude/skills` has skills) and that Node.js 22 or newer is installed.
 
+**The Designer built a Claude design, not Stitch screens (or the other way round)**
+It takes the first backend of `DESIGN_BACKENDS` in `config.env` that is available. Its report says which one it used and why each earlier one was skipped. To change the order, edit `DESIGN_BACKENDS`, run `./scripts/render-souls.sh` and paste the Designer's new prompt (without it, the Designer keeps the old order).
+
+**`render-souls: DESIGN_BACKENDS: ...`**
+The setting has an unknown word, a repeated one, or `prototype` before another backend. Allowed: `stitch`, `claude-design`, `prototype`, with `prototype` last (it is added if missing).
+
+**The Designer skips `claude-design`**
+It can't reach Claude's design artifacts: its Claude Code session has no Artifact tools, they refuse, they don't offer the Design type, or it can't take screenshots of a design. Ask it: `Can you create a Claude design right now? Check your Artifact tools and say which design types they offer.` The skip is safe: it falls back to the next backend. It also builds from the design system your project's `CLAUDE.md` names, else your account's default, so a project with neither uses the default.
+
 **The Designer builds an HTML prototype, not Stitch screens**
 No Stitch key is configured, so it fell back, as designed. Set `STITCH_API_KEY` in `config.env`, create the Designer in Orca and run `./scripts/install.sh` again so the Stitch server is registered, then ask it to redo the screens.
 

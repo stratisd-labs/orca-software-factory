@@ -36,7 +36,8 @@ Every bot can see every mirrored skill. What a bot actually uses is decided by i
 | Use | When |
 | --- | --- |
 | `modern-web-guidance` | Always, as a required numbered step before any design. The guide IDs go in its report. |
-| `gemini-frontend-design` | Builds the clickable HTML prototype when no Stitch key is set. |
+| `gemini-frontend-design` | Builds the clickable HTML prototype when neither Stitch nor a Claude design is used. |
+| Claude design (the Artifact tools, not a skill) | One of three design backends, in the order of `DESIGN_BACKENDS`: Stitch, Claude design, prototype. Skipped when the Designer can't reach Claude's design artifacts. |
 | Stitch's design skills | `extract-design-md` extracts `DESIGN.md` from code or a live site, `generate-design` makes the screens in Stitch when a key is set. |
 | `npx @google/design.md lint DESIGN.md` | Lints `DESIGN.md` (a command, not a skill; needs Node.js 22 or newer). |
 | The repo's own skills | Always, for UI conventions. |

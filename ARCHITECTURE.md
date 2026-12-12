@@ -26,7 +26,7 @@ This is a supervised pipeline, not yet an autonomous factory: you start every ta
 | Bot | Model | Input | Output | Waits for you |
 | --- | --- | --- | --- | --- |
 | Planner | Opus 5.5 | Your request in the room | Spec + tickets on GitHub, using the repo's issue templates | During grilling, and before every hand-off |
-| Designer | Opus 5.5 | A spec with a UI ticket | `DESIGN.md`, a design folder (Stitch screens or an HTML prototype) and screenshots on branch `spec-<N>`, after you approve | Always: you approve every design |
+| Designer | Opus 5.5 | A spec with a UI ticket | `DESIGN.md`, a design folder (Stitch screens, a Claude design link or an HTML prototype, in the order of `DESIGN_BACKENDS`) and screenshots on branch `spec-<N>`, after you approve | Always: you approve every design |
 | Coder | Sonnet 5.5 | A spec issue and its size | Branch `spec-<N>`, then a PR after approval | Only when the spec is unclear or a branch already exists |
 | Reviewer | Opus 5.5 | Mode 1: a branch from the Coder. Mode 2: any PR link | Mode 1: verdict in the room and on the spec. Mode 2: a GitHub review | Mode 2: for your verdict |
 
