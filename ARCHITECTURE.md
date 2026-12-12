@@ -40,7 +40,8 @@ Model choices: the Planner, Designer and Reviewer spend few tokens where a mista
   ├─ reads CLAUDE.md, GLOSSARY.md, ADRs
   ├─ grills you (grill-with-docs)               ◀── you answer
   ├─ to-spec, to-tickets → GitHub Issues
-  └─ "Spec #N ready, size S. Forward or leave?" ◀── you decide
+  └─ "Spec #N ready, size S. Forward to the Designer now, or leave it as a ticket?" ◀── you decide
+     (the coder instead of the Designer when no ticket is frontend: true)
         │ forward
         ▼
      Designer (only for a spec with a UI ticket)

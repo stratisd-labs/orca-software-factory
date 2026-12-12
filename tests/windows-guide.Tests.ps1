@@ -163,7 +163,7 @@ Test-Case 'the Designer prompt has the required steps' {
 Test-Case 'the prompts route UI specs through the Designer' {
   $soul = { param($n) [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') $n) 'SOUL.md')) }
   $planner = & $soul 'planner'; $coder = & $soul 'coder'; $reviewer = & $soul 'reviewer'
-  foreach ($needle in @('Planner: forwarded to Designer', '@Designer design spec #<issue>', 'frontend: true', 'Forward to the coder now, or leave it as a ticket?')) {
+  foreach ($needle in @('Planner: forwarded to Designer', '@Designer design spec #<issue>', 'frontend: true', 'Forward to the Designer now, or leave it as a ticket?', 'Forward to the coder now, or leave it as a ticket?', 'Always ask this, every time')) {
     Assert-True ($planner.Contains($needle)) "the Planner prompt lacks: $needle"
   }
   foreach ($needle in @('Designer: design ready at <sha>', 'Modern Web Guidance', 'guide IDs', 'this is a resume')) {
