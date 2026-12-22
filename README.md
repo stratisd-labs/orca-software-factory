@@ -130,10 +130,10 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 
 | Bot | Agent | Model | Skill projects to link |
 | --- | --- | --- | --- |
-| `Planner` | Claude Code | Opus 5.5 | `mattpocock-skills` |
-| `Designer` | Claude Code | Opus 5.5 | `demolab`, `modern-web-guidance`, `stitch-skills` |
-| `Coder` | Claude Code | Sonnet 5.5 | `mattpocock-skills`, `agent-skills`, `modern-web-guidance` |
-| `Reviewer` | Claude Code | Opus 5.5 | `mattpocock-skills`, `agent-skills`, `modern-web-guidance` |
+| `Planner` | Claude Code | Opus 5.6 | `mattpocock-skills` |
+| `Designer` | Claude Code | Opus 5.6 | `demolab`, `modern-web-guidance`, `stitch-skills` |
+| `Coder` | Claude Code | Sonnet 5.6 | `mattpocock-skills`, `agent-skills`, `modern-web-guidance` |
+| `Reviewer` | Claude Code | Opus 5.6 | `mattpocock-skills`, `agent-skills`, `modern-web-guidance` |
 
 > **Do not link `agent-skills` to the Planner or the Designer.** Their prompts forbid those skills, and a bot that sees them is set up wrongly. The Designer gets only `demolab`, `modern-web-guidance` and `stitch-skills`, no `mattpocock-skills` either.
 

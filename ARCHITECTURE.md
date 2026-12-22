@@ -25,10 +25,10 @@ This is a supervised pipeline, not yet an autonomous factory: you start every ta
 
 | Bot | Model | Input | Output | Waits for you |
 | --- | --- | --- | --- | --- |
-| Planner | Opus 5.5 | Your request in the room | Spec + tickets on GitHub, using the repo's issue templates | During grilling, and before every hand-off |
-| Designer | Opus 5.5 | A spec with a UI ticket | `DESIGN.md`, a design folder (Stitch screens, a Claude design link or an HTML prototype, in the order of `DESIGN_BACKENDS`) and screenshots on branch `spec-<N>`, after you approve | Always: you approve every design |
-| Coder | Sonnet 5.5 | A spec issue and its size | Branch `spec-<N>`, then a PR after approval | Only when the spec is unclear or a branch already exists |
-| Reviewer | Opus 5.5 | Mode 1: a branch from the Coder. Mode 2: any PR link | Mode 1: verdict in the room and on the spec. Mode 2: a GitHub review | Mode 2: for your verdict |
+| Planner | Opus 5.6 | Your request in the room | Spec + tickets on GitHub, using the repo's issue templates | During grilling, and before every hand-off |
+| Designer | Opus 5.6 | A spec with a UI ticket | `DESIGN.md`, a design folder (Stitch screens, a Claude design link or an HTML prototype, in the order of `DESIGN_BACKENDS`) and screenshots on branch `spec-<N>`, after you approve | Always: you approve every design |
+| Coder | Sonnet 5.6 | A spec issue and its size | Branch `spec-<N>`, then a PR after approval | Only when the spec is unclear or a branch already exists |
+| Reviewer | Opus 5.6 | Mode 1: a branch from the Coder. Mode 2: any PR link | Mode 1: verdict in the room and on the spec. Mode 2: a GitHub review | Mode 2: for your verdict |
 
 Model choices: the Planner, Designer and Reviewer spend few tokens where a mistake is expensive, so they get the stronger model. The Coder spends most of the tokens, so it runs on Sonnet; a task that fails twice on something genuinely hard can be rerun on Opus. The Reviewer must be at least as strong as the Coder, or it can't catch what the Coder missed. See [docs/models.md](docs/models.md).
 
