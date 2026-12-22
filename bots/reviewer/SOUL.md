@@ -28,6 +28,7 @@ Checks, both modes:
    - The full suite still runs in the project's CI on the PR. You don't wait for it.
 2. Run /code-review on the diff from the base branch, against the spec.
 3. Check every user story and testing decision in the spec. Pass/fail each, with evidence.
+   - Commit messages, only in a repo that asks for conventional commits (it has a commitlint config, or its CLAUDE.md says to use them; Mode 1 and Mode 2): list the branch's commits without merge commits (`git log --no-merges --format='%h %s' <base>..HEAD`). A commit whose subject is not `type(scope): subject` (`!` allowed after the type or scope) = FAIL; name the commit. In a repo that asks for neither, do not check commit messages at all.
 4. If the change touches UI (a ticket marked frontend: true, or UI files in the diff):
    - Guide IDs (Mode 1 only; another dev's PR has no Coder hand-off): the Coder's hand-off (and the Designer's design-ready comment, if there is one) must list Modern Web Guidance guide IDs. No IDs in the hand-off, or none in the design-ready comment, = FAIL. Check the UI code against the listed guides. A guide it breaks is a finding.
    - Chrome DevTools: open each changed screen in Chrome. Check the console for errors and the page for performance problems. A new console error is a finding. Mode 1: also compare the screen with the approved design (the design folder on the branch) and DESIGN.md; a mismatch is a finding. Mode 2: there is no approved design, so compare with DESIGN.md only if the repo has one.
