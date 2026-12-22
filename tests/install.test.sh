@@ -621,8 +621,8 @@ for f in mattpocock-skills agent-skills demolab modern-web-guidance stitch-skill
   expect "adds the $f folder as a project" "orca: $(orca_calls)" orca_has "orca repo add --path $T/home/orca-skills/$f --kind folder"
 done
 expect "never adds the parent folder" "orca: $(orca_calls)" orca_lacks "repo add --path $T/home/orca-skills --kind"
-expect "sets the Planner's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Planner --model claude-opus-5-5"
-expect "sets the Coder's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Coder --model claude-sonnet-5-5"
+expect "sets the Planner's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Planner --model claude-opus-5-6"
+expect "sets the Coder's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Coder --model claude-sonnet-5-6"
 expect "says a prompt changed and which file to paste" "out: $OUT" out_has "Planner's prompt changed: paste out/planner/SOUL.md into Planner"
 expect "a first run does not point to a kept prompt that was never confirmed" "out: $OUT" not_out_has "last confirmed"
 expect "lists the prompts to paste" "out: $OUT" out_has "prompts to paste: Coder, Planner, Reviewer"
@@ -679,7 +679,7 @@ rm -rf "$T"
 new_sandbox
 cache_all
 STUB_FAIL_BOT_SET=1 STUB_FAIL_REPO_ADD=1 run_install
-expect "a failed model change only warns, with the command" "out: $OUT" out_has "by hand: orca bot set --bot Coder --model claude-sonnet-5-5"
+expect "a failed model change only warns, with the command" "out: $OUT" out_has "by hand: orca bot set --bot Coder --model claude-sonnet-5-6"
 expect "a failed project add only warns, with the command" "out: $OUT" out_has "by hand: orca repo add --path $T/home/orca-skills/agent-skills"
 expect "still succeeds" "exit $RC: $OUT" rc_is_zero
 rm -rf "$T"

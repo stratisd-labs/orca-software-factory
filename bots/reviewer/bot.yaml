@@ -3,8 +3,8 @@
 
 name: Reviewer                # exact: the other prompts @mention this name
 agent: Claude Code
-model: Opus 5.5               # claude-opus-5-5; never weaker than the Coder's model
-model_id: claude-opus-5-5
+model: Opus 5.6               # claude-opus-5-6; never weaker than the Coder's model
+model_id: claude-opus-5-6
 computer: your own computer, Mac or Windows
 
 # Prompt: render with ./scripts/render-souls.sh, then paste out/reviewer/SOUL.md
