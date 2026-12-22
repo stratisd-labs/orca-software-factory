@@ -73,12 +73,49 @@ expect "the allowed commands exist in the repo" \
   test -f "$repo/tests/install.test.sh" -a -f "$repo/tests/run.ps1" -a -f "$repo/scripts/render-souls.sh" -a -f "$repo/scripts/orca-skill-sync.sh"
 
 # The review prompt loads the factory's rules.
-for rule in README.md ARCHITECTURE.md CHANGELOG.md 'bots/<bot>/SOUL.md' 'docs/windows-setup.md' 'blocking / suggestion / nit'; do
+for rule in README.md ARCHITECTURE.md commitlint.config.mjs 'bots/<bot>/SOUL.md' 'docs/windows-setup.md' 'blocking / suggestion / nit'; do
   expect "the review prompt mentions $rule" grep -qF -- "$rule" "$review"
 done
 
+# The release workflow: release-please with the org CI app's token, never the default token.
+release="$repo/.github/workflows/release.yml"
+echo
+echo "release"
+expect "release.yml exists" test -f "$release"
+expect "it runs on push to main and by hand" has "$release" '^    branches: \[main\]'
+expect "it can be started by hand" has "$release" 'workflow_dispatch:'
+expect "the top-level permissions are read-only" test "$(sed -n '/^permissions:/,/^$/p' "$release" | grep -cE 'write')" = 0
+expect "the top level sets contents: read" has "$release" '^  contents: read'
+expect "it gets a token from the CI GitHub App" has "$release" 'actions/create-github-app-token@'
+expect "the app token asks for contents and pull-requests write only" \
+  test "$(grep -E 'permission-' "$release" | sed -E 's/^ *//' | sort | tr '\n' ' ')" = 'permission-contents: write permission-pull-requests: write '
+expect "release-please uses the app token" has "$release" 'token: \$\{\{ steps\.app-token\.outputs\.token \}\}'
+expect "the default GITHUB_TOKEN is never used" lacks "$release" 'GITHUB_TOKEN|secrets\.GITHUB'
+expect "it never cancels a running release" has "$release" '^  cancel-in-progress: false'
+expect "it names only the app's variable and secret" \
+  test "$(grep -oE '(secrets|vars)\.[A-Za-z_]+' "$release" | sort -u | tr '\n' ' ')" = 'secrets.CI_APP_PRIVATE_KEY vars.CI_APP_CLIENT_ID '
+expect "release-please reads the config and the manifest" has "$release" 'config-file: release-please-config.json'
+expect "the manifest starts at 1.0.0" grep -qE '"\.": "1\.0\.0"' "$repo/.release-please-manifest.json"
+expect "tags keep the v<version> form" grep -q '"include-v-in-tag": true' "$repo/release-please-config.json"
+expect "it is one package for the whole repo" test "$(grep -c '"release-type"' "$repo/release-please-config.json")" = 1
+expect "chores, CI, tests and refactors are hidden from the changelog" \
+  test "$(grep -c '"hidden": true' "$repo/release-please-config.json")" -ge 4
+expect "features, fixes, performance and docs are shown" \
+  test "$(grep -E '"type": "(feat|fix|perf|docs)"' "$repo/release-please-config.json" | grep -c hidden)" = 0
+expect "the changelog has no hand-written Unreleased section" lacks "$repo/CHANGELOG.md" '^## \[Unreleased\]'
+expect "the changelog keeps the 1.0.0 and 0.1.0 history" \
+  test "$(grep -cE '^## \[(1\.0\.0|0\.1\.0)\]' "$repo/CHANGELOG.md")" = 2
+expect "no doc tells contributors to write changelog entries by hand" \
+  lacks <(cat "$repo/README.md" "$repo/docs/"*.md) 'note it in .CHANGELOG|add an entry|needs an entry'
+expect "CI runs commitlint on pull requests" has "$repo/.github/workflows/ci.yml" 'commitlint'
+
 if command -v actionlint >/dev/null 2>&1; then
-  expect "actionlint passes" actionlint "$review" "$agent"
+  # actionlint's bundled data for actions/create-github-app-token@v3 predates its client-id input
+  # (action.yml has it, with app-id now optional), so these two messages, for that action only, are ignored.
+  expect "actionlint passes" actionlint \
+    -ignore 'input "client-id" is not defined in action "actions/create-github-app-token@v3"' \
+    -ignore 'missing input "app-id" which is required by action "actions/create-github-app-token@v3"' \
+    "$review" "$agent" "$release" "$repo/.github/workflows/ci.yml"
 else
   echo "  skip  actionlint is not installed"
 fi

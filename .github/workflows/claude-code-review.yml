@@ -107,7 +107,7 @@ jobs:
 
             Before judging anything, load the project's rules. This is required, not optional:
               - Read README.md and ARCHITECTURE.md.
-              - Read CHANGELOG.md: its header states the rule that every change to a bot's prompt needs an entry.
+              - Read CHANGELOG.md and commitlint.config.mjs: every commit is a conventional commit, and a change to a bot's prompt uses the bot's name as its scope. The changelog is written by release-please: nobody edits it by hand.
               - List the changed paths (`git diff --name-only origin/${{ steps.pr.outputs.base }}...HEAD`).
               - For every changed `bots/<bot>/SOUL.md` or `bots/<bot>/bot.yaml`, read both files of that bot
                 and the other bots' prompts they hand work to (the prompts mention each other by `@name`).
@@ -120,7 +120,7 @@ jobs:
                  PowerShell 5.1 pitfalls (native stderr under `$ErrorActionPreference = 'Stop'`, wrapped
                  warning lines, no `??` operator). For workflows: untrusted input reaching a script or a
                  secret, and permissions wider than the job needs.
-              2. Consistency: a prompt change without a CHANGELOG.md entry; a `SOUL.md` and its `bot.yaml`
+              2. Consistency: a commit that is not conventional, or a prompt change whose commit scope is not the bot's name; a hand edit to CHANGELOG.md; a `SOUL.md` and its `bot.yaml`
                  that disagree (name, model, skill sources); a bot's prompt that names a step, comment text
                  or `@name` another bot's prompt does not match; the README and `docs/windows-setup.md`
                  out of step (same steps, same order); docs that describe behaviour the scripts no longer
@@ -133,7 +133,7 @@ jobs:
             Only report what you are confident about and can point to in the diff. Do not restate the PR
             description.
 
-            A change that contradicts a rule in README.md, ARCHITECTURE.md or CHANGELOG.md is a violation:
+            A change that contradicts a rule in README.md, ARCHITECTURE.md or commitlint.config.mjs is a violation:
             report it as one, and cite the file and the section that states the rule. Don't cite a file you
             didn't read.
 

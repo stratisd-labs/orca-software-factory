@@ -239,7 +239,7 @@ Orca group rooms have no hand-off limit: a chain runs until someone presses **St
 orca-software-factory/
 ├── README.md
 ├── ARCHITECTURE.md              # roles, hand-offs, state on the spec issue, brakes, failure modes
-├── CHANGELOG.md                 # every prompt change, so behaviour changes can be traced
+├── CHANGELOG.md                 # written by release-please from the conventional commits
 ├── LICENSE
 ├── config.example.env           # GitHub accounts, skill sources, MCP servers, design backends
 ├── bots/
@@ -280,7 +280,7 @@ Two workflows let Claude work on this repository's GitHub issues and pull reques
 
 | Workflow | What it does | How to ask |
 | --- | --- | --- |
-| `claude-code-review.yml` | Reviews a pull request against this repo's rules (README, architecture overview, changelog rule, the bots' prompts and settings, README and Windows guide in step) and submits a real GitHub review with inline comments | Request a review from the Claude account, assign the PR to it, or comment `@<account> review` |
+| `claude-code-review.yml` | Reviews a pull request against this repo's rules (README, architecture overview, conventional-commit rule, the bots' prompts and settings, README and Windows guide in step) and submits a real GitHub review with inline comments | Request a review from the Claude account, assign the PR to it, or comment `@<account> review` |
 | `claude.yml` | Answers issues and comments, and can push a fix to a `claude/...` branch. It runs the factory's own checks (shellcheck, the install, workflow and PowerShell tests, the zsh syntax check, the prompt render) before it pushes | Mention `@<account>` in an issue, a comment or a review, assign an issue to the account, or add the `claude` label to an issue |
 
 **To turn them on** (you, as the repo owner; the bots can't do this):
@@ -303,7 +303,7 @@ git pull
 ./scripts/render-souls.sh
 ```
 
-Paste into each bot the `out/<bot>/SOUL.md` that `install.sh` named as changed. `CHANGELOG.md` says which prompts changed.
+Paste into each bot the `out/<bot>/SOUL.md` that `install.sh` named as changed. The release notes (`CHANGELOG.md`) show prompt changes by the bot's name, as in `fix(coder): ...`.
 
 **Running `install.sh` again is the update.** Each run brings the setup in line with `config.env`:
 
