@@ -266,7 +266,7 @@ orca-software-factory/
 │   ├── ci.yml                   # the factory's own checks
 │   ├── claude-code-review.yml   # Claude reviews a PR on request (opt-in)
 │   └── claude.yml               # Claude answers @-mentions and labels (opt-in)
-├── tests/                       # pwsh tests/run.ps1 (Windows scripts, guide), bash tests/install.test.sh, bash tests/workflows.test.sh
+├── tests/                       # pwsh tests/run.ps1 (Windows scripts, guide), bash tests/install.test.sh, bash tests/workflows.test.sh, bash tests/commitlint.test.sh
 └── docs/
     ├── models.md                # model per bot and why
     ├── windows-setup.md         # click-through setup for Windows
@@ -303,7 +303,7 @@ git pull
 ./scripts/render-souls.sh
 ```
 
-Paste into each bot the `out/<bot>/SOUL.md` that `install.sh` named as changed. The release notes (`CHANGELOG.md`) show prompt changes by the bot's name, as in `fix(coder): ...`.
+Paste into each bot the `out/<bot>/SOUL.md` that `install.sh` named as changed. The release notes (`CHANGELOG.md`) show prompt changes by the bot's name, as in `fix(coder): ...` (a prompt change is always a `feat` or a `fix`).
 
 **Running `install.sh` again is the update.** Each run brings the setup in line with `config.env`:
 
