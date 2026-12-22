@@ -95,7 +95,13 @@ expect "it never cancels a running release" has "$release" '^  cancel-in-progres
 expect "it names only the app's variable and secret" \
   test "$(grep -oE '(secrets|vars)\.[A-Za-z_]+' "$release" | sort -u | tr '\n' ' ')" = 'secrets.CI_APP_PRIVATE_KEY vars.CI_APP_CLIENT_ID '
 expect "release-please reads the config and the manifest" has "$release" 'config-file: release-please-config.json'
-expect "the manifest starts at 1.0.0" grep -qE '"\.": "1\.0\.0"' "$repo/.release-please-manifest.json"
+# Every release PR raises the manifest, so the test checks the version's shape and that it agrees with the changelog.
+manifest_version="$(sed -nE 's/.*"\.": "([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$repo/.release-please-manifest.json")"
+changelog_version="$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/p' "$repo/CHANGELOG.md" | head -1)"
+version_at_least_1() { [[ "${1%%.*}" -ge 1 ]]; }
+expect "the manifest holds one version, not lower than 1.0.0" version_at_least_1 "${manifest_version:-0}"
+manifest_matches_changelog() { [[ -n "$manifest_version" && "$manifest_version" = "$changelog_version" ]]; }
+expect "the manifest agrees with the newest changelog heading" manifest_matches_changelog
 expect "tags keep the v<version> form" grep -q '"include-v-in-tag": true' "$repo/release-please-config.json"
 expect "the package name is not added to the tag (v1.1.0, not orca-software-factory-v1.1.0)" \
   grep -q '"include-component-in-tag": false' "$repo/release-please-config.json"
