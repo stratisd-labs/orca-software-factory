@@ -1,10 +1,6 @@
 # Changelog
 
-Every change to a bot's prompt goes here, so a change in how a bot behaves can be traced to the edit that caused it. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-
-After changing a prompt: run `./scripts/render-souls.sh`, paste the bot's new `SOUL.md` into Orca, then add an entry below.
-
-## [Unreleased]
+All notable changes, newest first. From 1.1.0 on, [release-please](https://github.com/googleapis/release-please) writes this file from the conventional commit titles when a release PR is merged: do not edit it by hand. A change to a bot's prompt is a `feat` or a `fix` with the bot's name as its commit scope (`fix(coder): ...`), so a change in how a bot behaves stays traceable here. Versions up to 1.0.0 were written by hand, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [1.0.0] - 2026-12-13
 
@@ -57,5 +53,4 @@ First version.
 - Allowed and never-used skill lists for each bot, across mattpocock/skills and addyosmani/agent-skills.
 - `scripts/install.sh`, `scripts/render-souls.sh`, `scripts/orca-skill-sync.sh`, `scripts/orca-worktree-setup.sh`.
 
-[Unreleased]: https://github.com/stratisd-labs/orca-software-factory/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/stratisd-labs/orca-software-factory/releases/tag/v1.0.0

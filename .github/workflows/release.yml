@@ -1,0 +1,46 @@
+name: Release
+
+# Versions and releases the factory with release-please.
+#
+# On every push to main, release-please reads the conventional commits since the last release and keeps
+# one release PR open: it works out the next version (fix → patch, feat → minor, feat! or a BREAKING
+# CHANGE footer → major) and writes CHANGELOG.md. Merging that PR creates the tag v<version> and a GitHub
+# release whose notes are that version's changelog section.
+#
+# It runs with a token from the org's CI GitHub App (stratisd-labs-ci): a pull request opened with the
+# default token doesn't trigger other workflows, so the release PR's checks would never run.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a release half-way; queue them instead.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release PR and release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get a token for this repo
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Release PR, or release
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

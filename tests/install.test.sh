@@ -722,6 +722,33 @@ render_with "*"
 expect "a * is reported as typed, not as file names" "out: $OUT" out_has "unknown backend '\*'"
 render_with "stitch stitch"
 expect "a repeated backend stops the render" "out: $OUT" out_has "'stitch' is listed twice"
+# 19. The commit rule (spec #59): the Coder and the Designer write conventional commits, and the Reviewer checks them,
+# only in a repo that asks; this repo asks through its CLAUDE.md and commitlint config.
+soul_has() { grep -qiF -- "$2" "$repo/bots/$1/SOUL.md"; }
+for bot in coder designer; do
+  expect "the $bot prompt asks for conventional commits where the repo asks" "prompt" soul_has "$bot" "when the repo asks for conventional commits (it has a commitlint config, or its CLAUDE.md says to use them)"
+  expect "the $bot prompt leaves other repos alone" "prompt" soul_has "$bot" "A repo that asks for neither keeps its own style"
+  expect "the $bot prompt never adds the rule to a repo that doesn't ask" "prompt" soul_has "$bot" "never add the rule to a repo that doesn't ask for it"
+done
+# shellcheck disable=SC2016 # the backticks are part of the prompt text, not a command substitution
+scope_rule='the scope is the bot'"'"'s name, for example `fix(coder): ...`'
+expect "the Coder names the bot as the scope of a prompt change" "prompt" soul_has coder "$scope_rule"
+expect "the Reviewer fails a commit that is not conventional, only where the repo asks" "prompt" soul_has reviewer "only in a repo that asks for conventional commits"
+expect "the Reviewer names the commit" "prompt" soul_has reviewer "Either way, name the commit."
+for bot in coder designer reviewer; do
+  expect "the $bot prompt runs commitlint where the repo has a config" "prompt" soul_has "$bot" "Where the repo has a commitlint config, run it"
+done
+expect "the Coder and Designer prompts name the rules the shape alone misses" "prompt" soul_has coder "no full stop at the end"
+expect "a prompt change is feat or fix, so the changelog shows it" "prompt" soul_has coder "the type is \`feat\` or \`fix\`"
+expect "the Reviewer checks nothing in a repo that asks for neither" "prompt" soul_has reviewer "In a repo that asks for neither, do not check commit messages at all."
+new_sandbox
+render_with unset
+for bot in coder designer reviewer; do
+  expect "the rule reaches the rendered $bot prompt" "out: $OUT" grep -qF "conventional commit" "$T/repo/out/$bot/SOUL.md"
+done
+expect "this repo asks for conventional commits in its CLAUDE.md" "claude" grep -qF "Every commit is a conventional commit" "$repo/CLAUDE.md"
+expect "and has a commitlint config" "config" test -f "$repo/commitlint.config.mjs"
+
 rm -rf "$T"
 
 echo
