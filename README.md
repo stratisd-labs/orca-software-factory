@@ -263,9 +263,14 @@ orca-software-factory/
 │   ├── orca-worktree-setup.sh   # clones node_modules, .env and caches into new worktrees
 │   └── orca-worktree-setup.ps1  # the same, for Windows
 ├── .github/workflows/
-│   ├── ci.yml                   # the factory's own checks
+│   ├── ci.yml                   # the factory's own checks, and commitlint on every PR
+│   ├── release.yml              # release-please: the release PR, the v<version> tag and the GitHub release
 │   ├── claude-code-review.yml   # Claude reviews a PR on request (opt-in)
 │   └── claude.yml               # Claude answers @-mentions and labels (opt-in)
+├── commitlint.config.mjs        # every commit is a conventional commit
+├── release-please-config.json   # release-please: one package, v<version> tags, visible changelog sections
+├── .release-please-manifest.json  # the last released version
+├── CLAUDE.md                    # project facts for agents: the commit rule
 ├── tests/                       # pwsh tests/run.ps1 (Windows scripts, guide), bash tests/install.test.sh, bash tests/workflows.test.sh, bash tests/commitlint.test.sh
 └── docs/
     ├── models.md                # model per bot and why
