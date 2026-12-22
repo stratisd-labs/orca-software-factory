@@ -63,7 +63,7 @@ expect "the agent's only trigger without the variable is the claude label" \
 
 # The agent runs only the factory's checks plus read-only git and gh commands.
 allowed="$(grep -E -- '--allowedTools' "$agent")"
-for cmd in 'shellcheck' 'bash tests/install.test.sh' 'bash tests/workflows.test.sh' 'pwsh -NoProfile -File tests/run.ps1' 'zsh -n scripts/orca-skill-sync.sh' './scripts/render-souls.sh'; do
+for cmd in 'shellcheck' 'bash tests/install.test.sh' 'bash tests/workflows.test.sh' 'bash tests/commitlint.test.sh' 'pwsh -NoProfile -File tests/run.ps1' 'zsh -n scripts/orca-skill-sync.sh' './scripts/render-souls.sh'; do
   expect "the agent may run: $cmd" grep -qF -- "Bash($cmd" <<< "$allowed"
 done
 expect "the agent has no write gh command (create, merge, edit, comment, close)" \
@@ -97,6 +97,8 @@ expect "it names only the app's variable and secret" \
 expect "release-please reads the config and the manifest" has "$release" 'config-file: release-please-config.json'
 expect "the manifest starts at 1.0.0" grep -qE '"\.": "1\.0\.0"' "$repo/.release-please-manifest.json"
 expect "tags keep the v<version> form" grep -q '"include-v-in-tag": true' "$repo/release-please-config.json"
+expect "the package name is not added to the tag (v1.1.0, not orca-software-factory-v1.1.0)" \
+  grep -q '"include-component-in-tag": false' "$repo/release-please-config.json"
 expect "it is one package for the whole repo" test "$(grep -c '"release-type"' "$repo/release-please-config.json")" = 1
 expect "chores, CI, tests and refactors are hidden from the changelog" \
   test "$(grep -c '"hidden": true' "$repo/release-please-config.json")" -ge 4
