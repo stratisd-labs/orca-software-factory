@@ -2,6 +2,35 @@
 
 All notable changes, newest first. From 1.1.0 on, [release-please](https://github.com/googleapis/release-please) writes this file from the conventional commit titles when a release PR is merged: do not edit it by hand. A change to a bot's prompt is a `feat` or a `fix` with the bot's name as its commit scope (`fix(coder): ...`), so a change in how a bot behaves stays traceable here. Versions up to 1.0.0 were written by hand, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [1.1.0](https://github.com/stratisd-labs/orca-software-factory/compare/v1.0.0...v1.1.0) (2026-12-22)
+
+
+### Features
+
+* **coder:** write conventional commits where the repo asks ([cdf0076](https://github.com/stratisd-labs/orca-software-factory/commit/cdf0076ff0600329606bca61fbf7169ff55c4e7c))
+* **designer:** write conventional commits where the repo asks ([8f9d149](https://github.com/stratisd-labs/orca-software-factory/commit/8f9d1492c5ee4d0385fbc5a845c8ef5bff54d64b))
+* move the bots to the 5.6 models ([5ec7a0d](https://github.com/stratisd-labs/orca-software-factory/commit/5ec7a0dc3391a503ae19e961b13727f556e4a6be))
+* **release:** release-please and commitlint for every commit ([39cd85a](https://github.com/stratisd-labs/orca-software-factory/commit/39cd85a817e85fe15f73de6bfb539fa7a47f7a1a))
+* **release:** release-please and conventional commits ([7d55fee](https://github.com/stratisd-labs/orca-software-factory/commit/7d55fee4a1431eb3adf85f969edb358a9bf770d6))
+* **reviewer:** fail non-conventional commits where the repo asks ([155a52f](https://github.com/stratisd-labs/orca-software-factory/commit/155a52fa3e63770759a8fc472b16f9f2a87232c7))
+
+
+### Bug fixes
+
+* **coder:** pin commitlint to version 21 like CI ([eb405e3](https://github.com/stratisd-labs/orca-software-factory/commit/eb405e3f7bfcc50636639719ba22ec8b2421fb56))
+* **coder:** run commitlint and make prompt changes feat or fix ([5ff8f96](https://github.com/stratisd-labs/orca-software-factory/commit/5ff8f9645f91e11f821c6add51cfae7a9618a263))
+* **designer:** pin commitlint to version 21 like CI ([ae117b9](https://github.com/stratisd-labs/orca-software-factory/commit/ae117b99510449424329b702c985bfa576e47757))
+* **designer:** run commitlint before pushing where the repo has one ([fefcab3](https://github.com/stratisd-labs/orca-software-factory/commit/fefcab3cac32af63d65abbd537cc12eefe1dbcb4))
+* **release:** keep the tag as v&lt;version&gt; ([60d1acd](https://github.com/stratisd-labs/orca-software-factory/commit/60d1acd99a54cdbb5e5f22234d2b8b94c178847b))
+* **reviewer:** pin commitlint to version 21 like CI ([d902b3f](https://github.com/stratisd-labs/orca-software-factory/commit/d902b3fd3f3c91f601ffb361202ddbd9f67541fd))
+* **reviewer:** run commitlint on the branch where the repo has a config ([b2bdf29](https://github.com/stratisd-labs/orca-software-factory/commit/b2bdf2999e5d3c2fe13646d879a717e795acfc0d))
+
+
+### Documentation
+
+* list the release and commit files in the README tree ([30b668b](https://github.com/stratisd-labs/orca-software-factory/commit/30b668b5f7ee3e13af92e0359abb91a670f1300b))
+* prompt changes are feat or fix, and the new check is listed ([d141fd8](https://github.com/stratisd-labs/orca-software-factory/commit/d141fd81c5c448868d8c50a8712f6de50611e9df))
+
 ## [1.0.0] - 2026-12-13
 
 First release with the Designer bot, the design backends, an `install.sh` that sets up Orca, per-bot MCP servers and the Claude workflows for GitHub. Not yet tested: a real Claude design run.
