@@ -116,6 +116,18 @@ expect "the changelog keeps the 1.0.0 and 0.1.0 history" \
 expect "no doc tells contributors to write changelog entries by hand" \
   lacks <(cat "$repo/README.md" "$repo/docs/"*.md) 'note it in .CHANGELOG|add an entry|needs an entry'
 expect "CI runs commitlint on pull requests" has "$repo/.github/workflows/ci.yml" 'commitlint'
+ci="$repo/.github/workflows/ci.yml"
+# job_if <name>: the `if:` line of one ci.yml job
+job_if() { awk -v name="  $1:" '$0 == name {on=1; next} on && /^  [a-z_-]+:$/ {exit} on && /^    if:/ {print}' "$ci"; }
+expect "a pull request starts CI when it is opened, pushed to, reopened or marked ready" \
+  has "$ci" '^    types: \[opened, synchronize, reopened, ready_for_review\]'
+for j in windows commitlint macos; do
+  expect "the $j job is skipped while the pull request is a draft" \
+    grep -qF 'github.event.pull_request.draft == false' <<<"$(job_if "$j")"
+done
+for j in windows macos; do
+  expect "the $j job still runs on push" grep -qF "github.event_name != 'pull_request' ||" <<<"$(job_if "$j")"
+done
 
 if command -v actionlint >/dev/null 2>&1; then
   # actionlint's bundled data for actions/create-github-app-token@v3 predates its client-id input
