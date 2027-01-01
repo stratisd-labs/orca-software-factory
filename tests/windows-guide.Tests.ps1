@@ -222,6 +222,10 @@ Test-Case 'the Reviewer reviews on the PR in independent mode and per slice in s
   ) 'the Reviewer prompt'
 }
 
+Test-Case 'the Reviewer marks its GitHub review with its own line and the commit' {
+  Assert-Contains (Get-Soul 'reviewer') @('Reviewer verdict for commit <full commit sha>', 'first line') 'the Reviewer prompt'
+}
+
 Test-Case 'the Coder and the Reviewer use the same hand-off words' {
   $coder = Get-Soul 'coder'; $reviewer = Get-Soul 'reviewer'
   foreach ($text in @('on GitHub for spec #<issue> (independent)', 'review slice <k>/<N> on branch')) {

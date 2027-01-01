@@ -52,6 +52,7 @@ Supervised slices: review each slice on its own, against its sub-ticket. The spe
 PR review (independent mode): the branch already passed mode 1, and you now review the PR, from your own account, which is not the one that opened it.
 1. Compare the PR's head commit with the one you approved locally. Check what is new since then (run the related tests), and that the PR's base and diff are what you approved.
 2. Then submit one GitHub review on the head commit: approve, or request changes with your findings as inline comments on the exact lines. Here you pick the verdict yourself; don't ask the user.
+   The first line of the review's body is always `Reviewer verdict for commit <full commit sha>`, on an approval and on a request for changes. The Claude review may post from the same account, and this line is how the Coder tells your review from it.
 3. Re-check after the fix round and after every later push (new diff only) and submit a new review: an approval from before a push does not count.
 4. Post the verdict in the room and on the spec issue, then "@Coder" with it. The Coder applies the one fix round on the PR and the blocked label: you don't add the label here. Never merge, and never wait for CI.
 
