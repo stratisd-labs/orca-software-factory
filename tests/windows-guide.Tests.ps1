@@ -215,6 +215,20 @@ Test-Case 'the Coder builds and opens a stack of slice PRs in supervised mode' {
   ) 'the Coder prompt'
 }
 
+Test-Case 'the Reviewer reviews on the PR in independent mode and per slice in supervised mode' {
+  Assert-Contains (Get-Soul 'reviewer') @(
+    'on GitHub for spec #<issue> (independent)', 'submit one GitHub review', 'approve, or request changes', 'inline comments',
+    'after the fix round', 'review slice <k>/<N>', 'against its sub-ticket', 'one fix round per slice', '@Coder APPROVED slice <k>/<N>'
+  ) 'the Reviewer prompt'
+}
+
+Test-Case 'the Coder and the Reviewer use the same hand-off words' {
+  $coder = Get-Soul 'coder'; $reviewer = Get-Soul 'reviewer'
+  foreach ($text in @('on GitHub for spec #<issue> (independent)', 'review slice <k>/<N> on branch')) {
+    Assert-True ($coder.Contains($text) -and $reviewer.Contains($text)) "the Coder and the Reviewer disagree on: $text"
+  }
+}
+
 Test-Case 'the guides explain the design backend order and how to check Claude design' {
   $readme = [System.IO.File]::ReadAllText((Join-Path $repo 'README.md'))
   $config = [System.IO.File]::ReadAllText((Join-Path $repo 'config.example.env'))

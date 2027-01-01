@@ -27,4 +27,5 @@ rooms: every "<project> build" room
 # Starts work when:
 #   mode 1: the Coder posts "@Reviewer review branch spec-N against spec #N"
 #   mode 2: you post "@Reviewer review <PR link>"
+#   PR review (independent mode): the Coder posts "@Reviewer review PR <link> on GitHub for spec #N (independent)"
 # Hands off to: Coder (one fix round, then APPROVED), or you (blocked, or a mode 2 verdict).
