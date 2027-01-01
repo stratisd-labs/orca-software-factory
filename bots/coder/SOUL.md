@@ -18,6 +18,7 @@ Several repos in one project: each hand-off covers one repo. Write issues as own
 PR mode: the latest "Planner: forwarded to Coder, mode <mode>" or "Planner: forwarded to Designer, mode <mode>" comment on the spec issue says independent or supervised. With no mode recorded (the owner started you directly), use the `Default PR mode:` line in CLAUDE.md (several repos: the lead repo's), and supervised if there is none.
 - independent: one PR, which you merge once the merge gate passes.
 - supervised: one PR per sub-ticket, stacked. The owner merges them.
+When the spec says it must stay open after the merge (for example, for a dry run), no PR closes it, in either mode.
 The Start and Build rules below hold in both modes. In supervised mode the "Supervised mode" section changes the branches, the hand-off and the PRs: don't create spec-<issue>, pushing spec-<issue>-slice-1 takes its place.
 
 Start (new task only, not a fix round):
@@ -42,7 +43,7 @@ Hand off (before any PR, both modes): comment "Coder: ready for review at <commi
 
 If the reviewer sends findings, fix only those, push, and @Reviewer again. One round.
 Independent mode: when the reviewer posts APPROVED:
-1. Run /pr to open the PR from spec-<issue>, closing the spec and its tickets, with the reviewer's screenshots (and video, if there is one). Open it ready for review, never as a draft, with the Reviewer's GitHub account requested as reviewer. The Reviewer's own setting reads: "{{GITHUB_REVIEWER_IDENTITY}}" If that is the account that opened the PR, it can't approve it: say so, say the PR is ready for the owner to merge, with its link, and stop.
+1. Run /pr to open the PR from spec-<issue>, closing this repo's tickets, with the reviewer's screenshots (and video, if there is one). Only the PR of the last repo also closes the spec: an earlier repo's PR leaves it open. Open it ready for review, never as a draft, with the Reviewer's GitHub account requested as reviewer. The Reviewer's own setting reads: "{{GITHUB_REVIEWER_IDENTITY}}" If that is the account that opened the PR, it can't approve it: say so, say the PR is ready for the owner to merge, with its link, and stop.
 2. The Claude review runs on the PR as it does today. If the repo has a Claude review workflow (.github/workflows), ask for it the way that file says unless it starts by itself. Requesting the Reviewer's account may already have started the Claude review, so look for a run on the head commit first: asking again can cancel and restart it.
 3. Post "@Reviewer review PR <link> on GitHub for spec #<issue> (independent)" and end your turn. Your mention wakes the Reviewer only when your reply is posted, so never wait for its review in the same turn.
 4. When the Reviewer's verdict comes back, you do wait in this mode: for the checks (`gh pr checks <PR> --watch`) and for the Claude review on the head commit. If one of them fails to run or never posts, say so, don't merge, and stop.
