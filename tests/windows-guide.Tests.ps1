@@ -253,6 +253,16 @@ function Get-DocSection([string]$text, [string]$start, [string]$end) {
   return $text.Substring($from, $to - $from)
 }
 
+Test-Case 'the README and the architecture describe both PR modes, the merge gate, the stack and the default' {
+  $arch = [System.IO.File]::ReadAllText((Join-Path $repo 'ARCHITECTURE.md'))
+  foreach ($doc in @(@{ text = $readme; name = 'README' }, @{ text = $arch; name = 'ARCHITECTURE.md' })) {
+    Assert-Contains $doc.text @('independent', 'supervised', 'merge gate', 'slice', 'stack', 'Default PR mode: independent') $doc.name
+  }
+  $flow = Get-DocSection $arch '## Flow' '## Where state lives'
+  Assert-Contains $flow @('independent', 'supervised', 'merge gate', 'you review and merge') 'the ARCHITECTURE flow diagram'
+  Assert-Contains $guide @('Default PR mode') 'the Windows guide'
+}
+
 Test-Case 'every skill folder in the bots settings and the config is in the setup and uninstall steps' {
   $names = @()
   foreach ($yaml in Get-ChildItem -LiteralPath (Join-Path $repo 'bots') -Recurse -Filter 'bot.yaml') {

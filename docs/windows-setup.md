@@ -232,6 +232,8 @@ That file comes from the repo's template (`scripts\worktree-setup.ps1`). It runs
 
 Windows has no copy-on-write clone, so the copy takes disk space and a little time. It is still much faster than an install. When `node_modules` holds links into the main checkout (pnpm and workspace installs often do), the script installs instead of copying.
 
+A project's default [PR mode](../README.md#pr-modes) is a line in its `CLAUDE.md`, the same on Windows and macOS: `Default PR mode: independent` or `Default PR mode: supervised` (supervised when there is none).
+
 ## Updating
 
 ```powershell

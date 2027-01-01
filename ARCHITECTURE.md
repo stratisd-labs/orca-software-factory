@@ -4,9 +4,9 @@ How the factory is put together, where its state lives, and how it fails. For se
 
 ## In one paragraph
 
-Four Claude Code bots in Orca share a group room per project. You start a task by mentioning the Planner. Each bot finishes its step by mentioning the next one, and records the step as a comment on the spec issue in GitHub. Code is built and reviewed on a branch before any pull request exists; CI and your merge are the last gates. GitHub is the record; the room is only where the conversation happens.
+Four Claude Code bots in Orca share a group room per project. You start a task by mentioning the Planner. Each bot finishes its step by mentioning the next one, and records the step as a comment on the spec issue in GitHub. Code is built and reviewed on a branch before any pull request exists. What follows depends on the spec's PR mode: in independent mode the Coder merges through a strict merge gate, in supervised mode you merge a stack of small PRs. GitHub is the record; the room is only where the conversation happens.
 
-This is a supervised pipeline, not yet an autonomous factory: you start every task, decide every hand-off from planning to building, and merge every PR. [Toward a real factory](#toward-a-real-factory) lists what would change that.
+This is not yet an autonomous factory: you start every task and decide every hand-off from planning to building. In supervised mode you also merge every PR. [Toward a real factory](#toward-a-real-factory) lists what would change that.
 
 ## Components
 
@@ -27,8 +27,8 @@ This is a supervised pipeline, not yet an autonomous factory: you start every ta
 | --- | --- | --- | --- | --- |
 | Planner | Opus 5.6 | Your request in the room | Spec + tickets on GitHub, using the repo's issue templates | During grilling, and before every hand-off |
 | Designer | Opus 5.6 | A spec with a UI ticket | `DESIGN.md`, a design folder (Stitch screens, a Claude design link or an HTML prototype, in the order of `DESIGN_BACKENDS`) and screenshots on branch `spec-<N>`, after you approve | Always: you approve every design |
-| Coder | Sonnet 5.6 | A spec issue and its size | Branch `spec-<N>`, then a PR after approval | Only when the spec is unclear or a branch already exists |
-| Reviewer | Opus 5.6 | Mode 1: a branch from the Coder. Mode 2: any PR link | Mode 1: verdict in the room and on the spec. Mode 2: a GitHub review | Mode 2: for your verdict |
+| Coder | Sonnet 5.6 | A spec issue and its size | Branch `spec-<N>`, then a PR after approval (independent: it merges it; supervised: a stack of slice PRs) | Only when the spec is unclear or a branch already exists |
+| Reviewer | Opus 5.6 | Mode 1: a branch or slice from the Coder. PR review (independent): the Coder's PR. Mode 2: any PR link | Mode 1: verdict in the room and on the spec. PR review and mode 2: a GitHub review | Mode 2: for your verdict |
 
 Model choices: the Planner, Designer and Reviewer spend few tokens where a mistake is expensive, so they get the stronger model. The Coder spends most of the tokens, so it runs on Sonnet; a task that fails twice on something genuinely hard can be rerun on Opus. The Reviewer must be at least as strong as the Coder, or it can't catch what the Coder missed. See [docs/models.md](docs/models.md).
 
@@ -40,9 +40,10 @@ Model choices: the Planner, Designer and Reviewer spend few tokens where a mista
   ├─ reads CLAUDE.md, GLOSSARY.md, ADRs
   ├─ grills you (grill-with-docs)               ◀── you answer
   ├─ to-spec, to-tickets → GitHub Issues
-  └─ "Spec #N ready, size S. Forward to the Designer now, or leave it as a ticket?" ◀── you decide
+  └─ "Spec #N ready, size S. Forward to the Designer in independent or supervised mode
+      (recommended: <default>), or leave it as a ticket?" ◀── you decide
      (the coder instead of the Designer when no ticket is frontend: true)
-        │ forward
+        │ forward (supervised: first cut each ticket into size S sub-tickets)
         ▼
      Designer (only for a spec with a UI ticket)
   ├─ push spec-<N>, DESIGN.md extracted or updated and linted
@@ -68,11 +69,20 @@ Model choices: the Planner, Designer and Reviewer spend few tokens where a mista
   ├─ FAIL #2 → label blocked, tag you, stop
   └─ APPROVED → @Coder
         │
-        ▼
-     Coder opens the PR (closes spec + tickets), posts "Timing:"
+        ├─ independent ─────────────────────────────────────────────
+        │    Coder opens the PR (closes spec + tickets), Reviewer requested
+        │    CI, Claude review and the Reviewer's GitHub review on the PR
+        │      ├─ changes requested #1 → one fix round → both review again
+        │      └─ changes requested #2 → label the PR blocked, tag you, stop
+        │    merge gate: checks green, Reviewer approved, every Claude thread resolved
+        │      └─ Coder merges (no rights: "PR ready to merge") and posts "Timing:"
         │
-        ▼
-     CI on the PR  →  you merge
+        └─ supervised, once per slice k of N ───────────────────────
+             Coder builds spec-<N>-slice-<k> on the previous slice's branch
+             Reviewer reviews the slice (one fix round per slice)
+             Coder opens its PR on the previous slice's branch (first: main),
+             then starts slice k+1; after the last PR it posts "Timing:" and stops
+             you review and merge, bottom first; the next PR moves onto main
 ```
 
 ## Where state lives
@@ -83,11 +93,13 @@ Every step writes a comment on the spec issue:
 
 | Comment | Written by | When |
 | --- | --- | --- |
-| `Planner: forwarded to Coder` | Planner | You chose forward |
+| `Planner: forwarded to Coder, mode <mode>` (or `to Designer`) | Planner | You chose forward and the mode |
 | `Coder: started on spec-<N>` | Coder | Branch created and pushed |
 | `Coder: ready for review at <sha>` | Coder | Each hand-off to the Reviewer |
-| `APPROVED` / `FAIL` + findings | Reviewer | Each mode 1 review |
-| `Timing:` | Coder | After opening the PR |
+| `APPROVED` / `FAIL` + findings | Reviewer | Each mode 1 review and PR review |
+| `Coder: slice <k>/<N> ready for review at <sha>` | Coder | Supervised: each slice hand-off |
+| `Coder: merged <PR> at <sha>` | Coder | Independent: after the merge |
+| `Timing:` | Coder | After the merge, the ready-to-merge stop or the last slice PR |
 
 Labels carry what filters and humans need at a glance:
 
@@ -96,7 +108,7 @@ Labels carry what filters and humans need at a glance:
 | `ready-for-agent` | Planner (via to-spec) | Spec published |
 | `size:S`, `size:M`, `size:L` | Planner | Chooses `implement` or `implement-spec` |
 | `frontend` | Planner, per ticket | Routes the spec to the Designer; the Coder looks up Modern Web Guidance; the Reviewer checks the screens in Chrome DevTools |
-| `blocked` | Reviewer | Failed review twice; waiting for you |
+| `blocked` | Reviewer (spec issue), Coder (PR, independent) | Failed review twice; waiting for you |
 
 Because comments carry timestamps, the `Timing:` summary is computed from them, never estimated. The gap between `forwarded` and `started` is worktree setup plus agent start-up.
 
@@ -106,20 +118,29 @@ Bots hand off by `@mention` in the project's room: a mention in a bot's reply gi
 
 Orca puts no limit on hand-offs in a room. A chain runs until someone presses **Stop**. The prompts' one-fix-round rule is the only automatic brake.
 
+## PR modes
+
+The mode is per spec, chosen when you forward it and recorded in the forward comment. A project's default is a line in its `CLAUDE.md` (multi-repo: the lead repo's): `Default PR mode: independent` or `Default PR mode: supervised`; without it, supervised. A spec you start directly with the Coder uses the default.
+
+**Independent.** The merge gate is strict, and judged on the head commit: every check green, an approval from the Reviewer's account, and every Claude review comment, nits included, fixed or answered with its thread resolved. The Coder pushes at most one nit round before any request for changes and one fix round after it, so the review loop ends. It merges with the repo's normal merge method, never with `--admin`.
+
+**Supervised.** The Planner slices, because it runs on the stronger model; the Coder never re-slices or reorders, and goes back to the Planner when a slice can't be built. The stack is plain PRs: slice `k` lives on `spec-<N>-slice-<k>` and its PR is based on slice `k-1`'s branch. GitHub retargets a PR to `main` only when the merged branch is deleted, so the Coder checks after each merge and changes the base itself. Nothing is ever merged into a branch whose PR is already merged. A fix for an earlier slice goes into a later one, unless you ask for it on the open PR.
+
 ## Brakes
 
 | Brake | Where |
 | --- | --- |
 | Automated checks | The Coder's affected tests, lint and typecheck; the Reviewer's full local run; CI on the PR |
-| Automated review | A separate Reviewer with a fresh context, checking standards and the spec |
-| Human gates | You answer the grilling, decide each forward, give every mode 2 verdict, unblock `blocked` specs and merge every PR |
-| Loop cap | One fix round, then `blocked` |
+| Automated review | A separate Reviewer with a fresh context, checking standards and the spec; in independent mode also the Claude review on the PR |
+| Merge gate | Independent mode only: green checks, the Reviewer's approval, every Claude thread resolved |
+| Human gates | You answer the grilling, decide each forward, give every mode 2 verdict, unblock `blocked` specs and, in supervised mode, merge every PR |
+| Loop cap | One fix round (per slice, and per PR in independent mode), then `blocked` |
 
-Review happens before the PR on purpose: the Reviewer never waits for CI, and CI runs once on code that already passed review. A CI failure after approval means the Reviewer's local commands miss something CI runs; the fix is to add it to the project's `CLAUDE.md`.
+Review happens before the PR on purpose: the Reviewer never waits for CI, and CI runs on code that already passed review. Only the Coder waits, at the independent merge gate. A CI failure after approval means the Reviewer's local commands miss something CI runs; the fix is to add it to the project's `CLAUDE.md`.
 
 ## Concurrency and recovery
 
-**Duplicate runs.** The Coder pushes `spec-<N>` before writing any code. A second run on the same spec finds the branch and stops with "Resume or leave?". Two runs started within the same second can still both pass the check; that case is rare enough to accept.
+**Duplicate runs.** The Coder pushes `spec-<N>` (supervised: `spec-<N>-slice-1`) before writing any code. A second run on the same spec finds the branch and stops with "Resume or leave?". Two runs started within the same second can still both pass the check; that case is rare enough to accept.
 
 **Parallel tasks.** Each top-level post in a room is its own chain, and each build runs in its own worktree. Turns for the same bot may queue. Two tasks touching the same shared package should run one after the other.
 
@@ -155,7 +176,7 @@ Each project's Orca Setup Script calls `orca-worktree-setup.sh` when a worktree 
 
 ## Identities
 
-Bots act on GitHub through accounts set in `config.env`. The Reviewer uses its own account, because GitHub doesn't let an account approve a PR it opened. Owners listed in `GITHUB_ALT_OWNERS` use the alternate account for every bot.
+Bots act on GitHub through accounts set in `config.env`. The Reviewer uses its own account, because GitHub doesn't let an account approve a PR it opened. Owners listed in `GITHUB_ALT_OWNERS` use the alternate account for every bot, so in their repos independent mode can't get an approval and ends with the PR waiting for you.
 
 ## Design decisions
 
