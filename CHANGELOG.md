@@ -2,6 +2,31 @@
 
 All notable changes, newest first. From 1.1.0 on, [release-please](https://github.com/googleapis/release-please) writes this file from the conventional commit titles when a release PR is merged: do not edit it by hand. A change to a bot's prompt is a `feat` or a `fix` with the bot's name as its commit scope (`fix(coder): ...`), so a change in how a bot behaves stays traceable here. Versions up to 1.0.0 were written by hand, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [1.2.0](https://github.com/stratisd-labs/orca-software-factory/compare/v1.1.0...v1.2.0) (2027-01-01)
+
+
+### Features
+
+* **coder:** merge in independent mode and stack slice prs in supervised mode ([1224f19](https://github.com/stratisd-labs/orca-software-factory/commit/1224f190617c145131d9e7e9782178c4e32bfb86)), refs [#69](https://github.com/stratisd-labs/orca-software-factory/issues/69)
+* independent and supervised pr modes ([110c5ea](https://github.com/stratisd-labs/orca-software-factory/commit/110c5eaaa5fd9b9371751fddc832f6a6e99196b1))
+* **planner:** ask for the pr mode and slice supervised specs ([68658d5](https://github.com/stratisd-labs/orca-software-factory/commit/68658d54b5ae70600e67fa978a1db7837593415c)), refs [#68](https://github.com/stratisd-labs/orca-software-factory/issues/68)
+* **reviewer:** review the pr in independent mode and each slice in supervised mode ([36488fa](https://github.com/stratisd-labs/orca-software-factory/commit/36488fae258b74b8bfd39b8675565a18cd9ebf8c)), refs [#70](https://github.com/stratisd-labs/orca-software-factory/issues/70)
+
+
+### Bug fixes
+
+* **coder:** close the spec only from the last repo's pr ([832f99c](https://github.com/stratisd-labs/orca-software-factory/commit/832f99cad7395b97e49903e0b5383c7ab8a404c0))
+* **coder:** close the spec only from the last repo's pr in independent mode ([0b42128](https://github.com/stratisd-labs/orca-software-factory/commit/0b421288445ac3e6095a2c1335365e08baaa2614)), refs [#79](https://github.com/stratisd-labs/orca-software-factory/issues/79)
+* **coder:** judge both reviews separately and end the turn after a pr hand-off ([0abfad8](https://github.com/stratisd-labs/orca-software-factory/commit/0abfad8323bf41ca91e4d93998d58d54f8e414c6)), refs [#69](https://github.com/stratisd-labs/orca-software-factory/issues/69)
+* **reviewer:** start the pr review with a line naming the reviewer and the commit ([4fb8127](https://github.com/stratisd-labs/orca-software-factory/commit/4fb8127f3c4258245a5f139338f8780222621230)), refs [#70](https://github.com/stratisd-labs/orca-software-factory/issues/70)
+
+
+### Documentation
+
+* bring the pr mode docs up to date with the review fixes ([2fdc7a1](https://github.com/stratisd-labs/orca-software-factory/commit/2fdc7a1c5b370ac0467f5c153ddd42095a364db5)), refs [#71](https://github.com/stratisd-labs/orca-software-factory/issues/71)
+* describe the independent and supervised pr modes ([89fa89d](https://github.com/stratisd-labs/orca-software-factory/commit/89fa89df649c01a702f4d7a78d1e90f2fd5e8862)), refs [#71](https://github.com/stratisd-labs/orca-software-factory/issues/71)
+* say only the last repo closes the spec in both pr modes ([e6ed9d2](https://github.com/stratisd-labs/orca-software-factory/commit/e6ed9d21088f35b02ec99077a0bd851580404f11)), refs [#79](https://github.com/stratisd-labs/orca-software-factory/issues/79)
+
 ## [1.1.0](https://github.com/stratisd-labs/orca-software-factory/compare/v1.0.0...v1.1.0) (2026-12-22)
 
 
