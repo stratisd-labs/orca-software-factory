@@ -163,7 +163,7 @@ Test-Case 'the Designer prompt has the required steps' {
 Test-Case 'the prompts route UI specs through the Designer' {
   $soul = { param($n) [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') $n) 'SOUL.md')) }
   $planner = & $soul 'planner'; $coder = & $soul 'coder'; $reviewer = & $soul 'reviewer'
-  foreach ($needle in @('Planner: forwarded to Designer', '@Designer design spec #<issue>', 'frontend: true', 'Forward to the Designer now, or leave it as a ticket?', 'Forward to the coder now, or leave it as a ticket?', 'Always ask this, every time')) {
+  foreach ($needle in @('Planner: forwarded to Designer', '@Designer design spec #<issue>', 'frontend: true', 'Forward to the Designer in independent or supervised mode (recommended: <default>), or leave it as a ticket?', 'Forward to the coder in independent or supervised mode (recommended: <default>), or leave it as a ticket?', 'Always ask this, every time')) {
     Assert-True ($planner.Contains($needle)) "the Planner prompt lacks: $needle"
   }
   foreach ($needle in @('Designer: design ready at <sha>', 'Modern Web Guidance', 'guide IDs', 'this is a resume')) {
@@ -178,6 +178,26 @@ Test-Case 'the prompts route UI specs through the Designer' {
     Assert-True ($readme -match ('`' + (Get-Culture).TextInfo.ToTitleCase($bot) + '`[^\n]*`modern-web-guidance`')) "README table does not link modern-web-guidance to $bot"
     Assert-True ($guide -match ('`' + (Get-Culture).TextInfo.ToTitleCase($bot) + '`[^\n]*`modern-web-guidance`')) "guide table does not link modern-web-guidance to $bot"
   }
+}
+
+function Get-Soul([string]$bot) {
+  return [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') $bot) 'SOUL.md'))
+}
+
+function Assert-Contains([string]$text, [string[]]$needles, [string]$label) {
+  foreach ($needle in $needles) {
+    Assert-True ($text.Contains($needle)) "$label lacks: $needle"
+  }
+}
+
+Test-Case 'the Planner asks for the PR mode, records it and slices supervised specs' {
+  Assert-Contains (Get-Soul 'planner') @(
+    'Default PR mode: independent', 'no such line means supervised',
+    'Planner: forwarded to Coder, mode <independent|supervised>',
+    'Planner: forwarded to Designer, mode <independent|supervised>',
+    'size S sub-tickets', '1/N, 2/N', 'its own goal and acceptance criteria',
+    'before you hand off', "can't be built as written"
+  ) 'the Planner prompt'
 }
 
 Test-Case 'the guides explain the design backend order and how to check Claude design' {
