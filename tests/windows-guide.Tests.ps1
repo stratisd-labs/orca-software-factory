@@ -257,6 +257,22 @@ function Get-DocSection([string]$text, [string]$start, [string]$end) {
   return $text.Substring($from, $to - $from)
 }
 
+Test-Case 'the Coder judges the Reviewer review and the Claude review separately' {
+  $coder = Get-Soul 'coder'
+  Assert-Contains $coder @('Reviewer verdict for commit <full commit sha>', 'judged separately', 'may already have started the Claude review', 'no Claude review') 'the Coder prompt'
+  Assert-True ((Get-Soul 'reviewer').Contains('Reviewer verdict for commit <full commit sha>')) 'the Reviewer does not write the line the gate needs'
+}
+
+Test-Case 'the Coder ends its turn after a PR hand-off and asks again after every push' {
+  Assert-Contains (Get-Soul 'coder') @('end your turn', 'After every push', '--squash', '--rebase') 'the Coder prompt'
+}
+
+Test-Case 'the Coder handles several repos and frontend slices' {
+  Assert-Contains (Get-Soul 'coder') @("CLAUDE.md (several repos: the lead repo's)", 'only the last slice of the last repo also closes the spec') 'the Coder prompt'
+  $slice = (Get-Soul 'coder') -split "`n" | Where-Object { $_.StartsWith('- One slice at a time') }
+  Assert-Contains ([string]$slice) @('Modern Web Guidance guide IDs: <ids>') 'the slice hand-off'
+}
+
 Test-Case 'the README and the architecture describe both PR modes, the merge gate, the stack and the default' {
   $arch = [System.IO.File]::ReadAllText((Join-Path $repo 'ARCHITECTURE.md'))
   foreach ($doc in @(@{ text = $readme; name = 'README' }, @{ text = $arch; name = 'ARCHITECTURE.md' })) {
