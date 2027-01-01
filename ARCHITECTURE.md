@@ -70,7 +70,7 @@ Model choices: the Planner, Designer and Reviewer spend few tokens where a mista
   └─ APPROVED → @Coder
         │
         ├─ independent ─────────────────────────────────────────────
-        │    Coder opens the PR (closes spec + tickets), Reviewer requested
+        │    Coder opens the PR (closes tickets; last repo: spec too), Reviewer requested
         │    CI, Claude review and the Reviewer's GitHub review on the PR
         │      ├─ changes requested #1 → one fix round → both review again
         │      └─ changes requested #2 → label the PR blocked, tag you, stop
@@ -153,7 +153,7 @@ One room per project, one spec per feature, one repo per hand-off:
 - The spec lives in the lead repo, usually the backend. Each ticket lives in the repo it changes, as a sub-issue of the spec.
 - API and contract tickets block the UI tickets that use them.
 - Issues are always written `owner/repo#N`. The branch is named after the spec's repo and number, the same in every repo.
-- The Coder finishes one repo's loop (review, then PR, and in independent mode the merge) before starting the next. In supervised mode only the last repo's last slice closes the spec. A UI branch is reviewed against the backend branch it depends on.
+- The Coder finishes one repo's loop (review, then PR, and in independent mode the merge) before starting the next. Only the last repo closes the spec: in independent mode with its PR, in supervised mode with its last slice. A UI branch is reviewed against the backend branch it depends on.
 
 ## Skills
 
