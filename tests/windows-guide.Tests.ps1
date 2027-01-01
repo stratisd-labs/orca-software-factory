@@ -273,6 +273,15 @@ Test-Case 'the Coder handles several repos and frontend slices' {
   Assert-Contains ([string]$slice) @('Modern Web Guidance guide IDs: <ids>') 'the slice hand-off'
 }
 
+Test-Case 'only the last repo closes the spec, and a spec that must stay open is never closed' {
+  $coder = (Get-Soul 'coder') -split "`n"
+  $open = $coder | Where-Object { $_.StartsWith('1. Run /pr to open the PR') }
+  Assert-Contains ([string]$open) @(
+    "closing this repo's tickets", 'Only the PR of the last repo also closes the spec', "an earlier repo's PR leaves it open"
+  ) 'the independent PR step'
+  Assert-Contains (Get-Soul 'coder') @('must stay open after the merge', 'no PR closes it, in either mode') 'the Coder prompt'
+}
+
 Test-Case 'the README and the architecture describe both PR modes, the merge gate, the stack and the default' {
   $arch = [System.IO.File]::ReadAllText((Join-Path $repo 'ARCHITECTURE.md'))
   foreach ($doc in @(@{ text = $readme; name = 'README' }, @{ text = $arch; name = 'ARCHITECTURE.md' })) {
