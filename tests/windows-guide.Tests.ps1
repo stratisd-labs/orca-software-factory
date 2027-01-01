@@ -200,6 +200,21 @@ Test-Case 'the Planner asks for the PR mode, records it and slices supervised sp
   ) 'the Planner prompt'
 }
 
+Test-Case 'the Coder opens, gates and merges the PR in independent mode' {
+  Assert-Contains (Get-Soul 'coder') @(
+    'Planner: forwarded to Coder, mode', '{{GITHUB_REVIEWER_IDENTITY}}', 'requested as reviewer',
+    'Merge gate', 'every check is green', 'APPROVED review on the head commit', 'nits included', 'resolved',
+    'one fix round', 'blocked', 'ready to merge', '--match-head-commit', 'Coder: merged'
+  ) 'the Coder prompt'
+}
+
+Test-Case 'the Coder builds and opens a stack of slice PRs in supervised mode' {
+  Assert-Contains (Get-Soul 'coder') @(
+    'strictly in order', 'spec-<issue>-slice-<k>', 'Never merge', 're-slice', 'Slice <k> of <N>, based on #<PR>',
+    'Closes #<sub-ticket>', 'change its base to main', 'into a branch whose PR is already merged', '@Planner'
+  ) 'the Coder prompt'
+}
+
 Test-Case 'the guides explain the design backend order and how to check Claude design' {
   $readme = [System.IO.File]::ReadAllText((Join-Path $repo 'README.md'))
   $config = [System.IO.File]::ReadAllText((Join-Path $repo 'config.example.env'))

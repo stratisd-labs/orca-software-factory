@@ -145,12 +145,12 @@ Get-ScheduledTaskInfo -TaskName 'orca-skill-sync mattpocock-skills' | Format-Lis
 On macOS, `render-souls.sh` fills the placeholders in each bot's prompt from `config.env`. On Windows you do it yourself, in a copy of each prompt:
 
 1. In File Explorer, open `%USERPROFILE%\orca-software-factory\bots\<bot>\SOUL.md` for `planner`, `designer`, `coder` and `reviewer`.
-2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. Each file has one placeholder, except the Designer's, which has two (`{{GITHUB_IDENTITY}}` in the Planner's, Designer's and Coder's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's, and `{{DESIGN_BACKEND_ORDER}}` also in the Designer's).
+2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. The Planner's and the Reviewer's have one placeholder, the Coder's and the Designer's have two (`{{GITHUB_IDENTITY}}` in the Planner's, Designer's and Coder's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's and the Coder's, and `{{DESIGN_BACKEND_ORDER}}` in the Designer's).
 3. Save each under a new name, not over the original, so a later `git pull` still works: for example `SOUL.rendered.md` in the same folder, or in a folder of your own.
 
 `DEFAULT` is `GITHUB_DEFAULT_ACCOUNT`, `REVIEWER` is `GITHUB_REVIEWER_ACCOUNT`, `ALT` is `GITHUB_ALT_ACCOUNT` and `OWNER` is `GITHUB_ALT_OWNERS` (several owners are joined as in the last row).
 
-| Your setup | `{{GITHUB_IDENTITY}}` (Planner, Designer, Coder) | `{{GITHUB_REVIEWER_IDENTITY}}` (Reviewer) |
+| Your setup | `{{GITHUB_IDENTITY}}` (Planner, Designer, Coder) | `{{GITHUB_REVIEWER_IDENTITY}}` (Reviewer, Coder) |
 | --- | --- | --- |
 | One account, plus a reviewer account | `act as @DEFAULT.` | `act as @REVIEWER.` |
 | Plus an optional second account for one owner | `act as @DEFAULT by default, and as @ALT in repos owned by OWNER.` | `act as @REVIEWER by default, and as @ALT in repos owned by OWNER.` |
