@@ -50,8 +50,8 @@ Every bot can see every mirrored skill. What a bot actually uses is decided by i
 
 | Use | When |
 | --- | --- |
-| `implement` | Size S or M specs: one session. |
-| `implement-spec` | Size L specs with independent tickets: parallel sub-agents. |
+| `implement` | Size S or M specs: one session. In supervised mode every slice, whatever the spec's size. |
+| `implement-spec` | Size L specs with independent tickets: parallel sub-agents. Independent mode only. |
 | `tdd` | How every ticket is built. |
 | `diagnosing-bugs` | A test fails and the cause isn't obvious. |
 | `codebase-design` | A ticket adds or reshapes a module. |

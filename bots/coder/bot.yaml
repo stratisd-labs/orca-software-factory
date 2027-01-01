@@ -24,4 +24,5 @@ rooms: every "<project> build" room
 
 # Starts work when: the Planner (or you) posts "@Coder implement spec #N (size S/M/L)",
 #   or the Reviewer posts findings or APPROVED.
-# Hands off to: Reviewer (branch ready), then opens the PR after APPROVED.
+# Hands off to: Reviewer (branch or slice ready). After APPROVED it opens the PR, then merges it
+#   (independent mode) or stacks the next slice (supervised mode).

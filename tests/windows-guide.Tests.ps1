@@ -163,7 +163,7 @@ Test-Case 'the Designer prompt has the required steps' {
 Test-Case 'the prompts route UI specs through the Designer' {
   $soul = { param($n) [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') $n) 'SOUL.md')) }
   $planner = & $soul 'planner'; $coder = & $soul 'coder'; $reviewer = & $soul 'reviewer'
-  foreach ($needle in @('Planner: forwarded to Designer', '@Designer design spec #<issue>', 'frontend: true', 'Forward to the Designer now, or leave it as a ticket?', 'Forward to the coder now, or leave it as a ticket?', 'Always ask this, every time')) {
+  foreach ($needle in @('Planner: forwarded to Designer', '@Designer design spec #<issue>', 'frontend: true', 'Forward to the Designer in independent or supervised mode (recommended: <default>), or leave it as a ticket?', 'Forward to the coder in independent or supervised mode (recommended: <default>), or leave it as a ticket?', 'Always ask this, every time')) {
     Assert-True ($planner.Contains($needle)) "the Planner prompt lacks: $needle"
   }
   foreach ($needle in @('Designer: design ready at <sha>', 'Modern Web Guidance', 'guide IDs', 'this is a resume')) {
@@ -177,6 +177,59 @@ Test-Case 'the prompts route UI specs through the Designer' {
     Assert-True ($yaml.Contains('~/orca-skills/modern-web-guidance')) "$bot does not link modern-web-guidance"
     Assert-True ($readme -match ('`' + (Get-Culture).TextInfo.ToTitleCase($bot) + '`[^\n]*`modern-web-guidance`')) "README table does not link modern-web-guidance to $bot"
     Assert-True ($guide -match ('`' + (Get-Culture).TextInfo.ToTitleCase($bot) + '`[^\n]*`modern-web-guidance`')) "guide table does not link modern-web-guidance to $bot"
+  }
+}
+
+function Get-Soul([string]$bot) {
+  return [System.IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo 'bots') $bot) 'SOUL.md'))
+}
+
+function Assert-Contains([string]$text, [string[]]$needles, [string]$label) {
+  foreach ($needle in $needles) {
+    Assert-True ($text.Contains($needle)) "$label lacks: $needle"
+  }
+}
+
+Test-Case 'the Planner asks for the PR mode, records it and slices supervised specs' {
+  Assert-Contains (Get-Soul 'planner') @(
+    'Default PR mode: independent', 'no such line means supervised',
+    'Planner: forwarded to Coder, mode <independent|supervised>',
+    'Planner: forwarded to Designer, mode <independent|supervised>',
+    'size S sub-tickets', '1/N, 2/N', 'its own goal and acceptance criteria',
+    'before you hand off', "can't be built as written"
+  ) 'the Planner prompt'
+}
+
+Test-Case 'the Coder opens, gates and merges the PR in independent mode' {
+  Assert-Contains (Get-Soul 'coder') @(
+    'Planner: forwarded to Coder, mode', '{{GITHUB_REVIEWER_IDENTITY}}', 'requested as reviewer',
+    'Merge gate', 'every check is green', 'APPROVED review on the head commit', 'nits included', 'resolved',
+    'one fix round', 'blocked', 'ready to merge', '--match-head-commit', 'Coder: merged'
+  ) 'the Coder prompt'
+}
+
+Test-Case 'the Coder builds and opens a stack of slice PRs in supervised mode' {
+  Assert-Contains (Get-Soul 'coder') @(
+    'strictly in order', 'spec-<issue>-slice-<k>', 'Never merge', 're-slice', 'Slice <k> of <N>, based on #<PR>',
+    'Closes #<sub-ticket>', 'change its base to main', 'into a branch whose PR is already merged', '@Planner'
+  ) 'the Coder prompt'
+}
+
+Test-Case 'the Reviewer reviews on the PR in independent mode and per slice in supervised mode' {
+  Assert-Contains (Get-Soul 'reviewer') @(
+    'on GitHub for spec #<issue> (independent)', 'submit one GitHub review', 'approve, or request changes', 'inline comments',
+    'after the fix round', 'review slice <k>/<N>', 'against its sub-ticket', 'one fix round per slice', '@Coder APPROVED slice <k>/<N>'
+  ) 'the Reviewer prompt'
+}
+
+Test-Case 'the Reviewer marks its GitHub review with its own line and the commit' {
+  Assert-Contains (Get-Soul 'reviewer') @('Reviewer verdict for commit <full commit sha>', 'first line') 'the Reviewer prompt'
+}
+
+Test-Case 'the Coder and the Reviewer use the same hand-off words' {
+  $coder = Get-Soul 'coder'; $reviewer = Get-Soul 'reviewer'
+  foreach ($text in @('on GitHub for spec #<issue> (independent)', 'review slice <k>/<N> on branch')) {
+    Assert-True ($coder.Contains($text) -and $reviewer.Contains($text)) "the Coder and the Reviewer disagree on: $text"
   }
 }
 
@@ -202,6 +255,32 @@ function Get-DocSection([string]$text, [string]$start, [string]$end) {
   $to = $text.IndexOf($end, $from + $start.Length)
   Assert-True ($to -gt $from) "no heading '$end' after '$start'"
   return $text.Substring($from, $to - $from)
+}
+
+Test-Case 'the Coder judges the Reviewer review and the Claude review separately' {
+  $coder = Get-Soul 'coder'
+  Assert-Contains $coder @('Reviewer verdict for commit <full commit sha>', 'judged separately', 'may already have started the Claude review', 'no Claude review') 'the Coder prompt'
+  Assert-True ((Get-Soul 'reviewer').Contains('Reviewer verdict for commit <full commit sha>')) 'the Reviewer does not write the line the gate needs'
+}
+
+Test-Case 'the Coder ends its turn after a PR hand-off and asks again after every push' {
+  Assert-Contains (Get-Soul 'coder') @('end your turn', 'After every push', '--squash', '--rebase') 'the Coder prompt'
+}
+
+Test-Case 'the Coder handles several repos and frontend slices' {
+  Assert-Contains (Get-Soul 'coder') @("CLAUDE.md (several repos: the lead repo's)", 'only the last slice of the last repo also closes the spec') 'the Coder prompt'
+  $slice = (Get-Soul 'coder') -split "`n" | Where-Object { $_.StartsWith('- One slice at a time') }
+  Assert-Contains ([string]$slice) @('Modern Web Guidance guide IDs: <ids>') 'the slice hand-off'
+}
+
+Test-Case 'the README and the architecture describe both PR modes, the merge gate, the stack and the default' {
+  $arch = [System.IO.File]::ReadAllText((Join-Path $repo 'ARCHITECTURE.md'))
+  foreach ($doc in @(@{ text = $readme; name = 'README' }, @{ text = $arch; name = 'ARCHITECTURE.md' })) {
+    Assert-Contains $doc.text @('independent', 'supervised', 'merge gate', 'slice', 'stack', 'Default PR mode: independent') $doc.name
+  }
+  $flow = Get-DocSection $arch '## Flow' '## Where state lives'
+  Assert-Contains $flow @('independent', 'supervised', 'merge gate', 'you review and merge') 'the ARCHITECTURE flow diagram'
+  Assert-Contains $guide @('Default PR mode') 'the Windows guide'
 }
 
 Test-Case 'every skill folder in the bots settings and the config is in the setup and uninstall steps' {

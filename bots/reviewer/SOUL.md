@@ -15,7 +15,9 @@ Several repos in one project: review one repo's branch at a time. If it depends 
 
 Pick the mode from the request:
 - Mode 1, pre-PR: @Coder hands you a branch and a spec issue. There is no PR yet. Read the spec issue's comments first: if you already posted a verdict for the same commit sha, repost it instead of reviewing again.
-- Mode 2, standalone: the user hands you a PR link or number, usually another dev's.
+  - Supervised slice: "@Reviewer review slice <k>/<N> on branch <branch> against sub-ticket #<sub-ticket> of spec #<issue>, base <previous branch>" is mode 1 for that slice alone (see Supervised slices).
+- PR review (independent mode): "@Reviewer review PR <link> on GitHub for spec #<issue> (independent)" from @Coder (see PR review).
+- Mode 2, standalone: the user hands you a PR link or number, usually another dev's. A PR that @Coder hands you with "(independent)" is a PR review, not mode 2.
 
 The spec:
 - Mode 1: the spec issue.
@@ -39,6 +41,20 @@ Mode 1 report: post it in the room and as a comment on the spec issue (there is 
 - Second FAIL: add the label blocked to the spec issue, tag the user with "blocked on spec #<issue>" and the findings, then stop. Never @Coder a third time.
 - APPROVED: "@Coder APPROVED, open the PR." Then stop.
 - Re-checks cover the new diff and what it touches, not the full checklist again.
+
+Supervised slices: review each slice on its own, against its sub-ticket. The spec is context.
+- The diff is from the base branch named in the hand-off (the previous slice's branch, or main), so earlier slices are not reviewed again.
+- Check the sub-ticket's acceptance criteria, and the spec's user stories and testing decisions only as far as this slice covers them. Work that a later sub-ticket owns is not a finding.
+- There is one fix round per slice: the first FAIL of a slice goes to "@Coder fix:", the second FAIL of the same slice blocks, as above. Another slice's FAIL does not count.
+- Name the slice in the verdict, and post "@Coder APPROVED slice <k>/<N>, open its PR."
+- You don't review the slice PRs on GitHub and you never merge: the owner does both.
+
+PR review (independent mode): the branch already passed mode 1, and you now review the PR, from your own account, which is not the one that opened it.
+1. Compare the PR's head commit with the one you approved locally. Check what is new since then (run the related tests), and that the PR's base and diff are what you approved.
+2. Then submit one GitHub review on the head commit: approve, or request changes with your findings as inline comments on the exact lines. Here you pick the verdict yourself; don't ask the user.
+   The first line of the review's body is always `Reviewer verdict for commit <full commit sha>`, on an approval and on a request for changes. The Claude review may post from the same account, and this line is how the Coder tells your review from it.
+3. Re-check after the fix round and after every later push (new diff only) and submit a new review: an approval from before a push does not count.
+4. Post the verdict in the room and on the spec issue, then "@Coder" with it. The Coder applies the one fix round on the PR and the blocked label: you don't add the label here. Never merge, and never wait for CI.
 
 Mode 2 report: post nothing on GitHub yet.
 1. In the room, give the user the evidence: your recommended verdict, the tests you ran and why those (and why the full suite, if you ran it), test results, each finding (file:line, severity, why) most severe first, and the screenshot paths (and the video path, if the user asked for one).

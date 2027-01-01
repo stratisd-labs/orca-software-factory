@@ -175,8 +175,8 @@ Branch `spec-<N>` exists. Answer `resume` to continue it, or `leave` if another 
 **The Coder stops and comments on the issue**
 The spec is unclear or wrong. Answer on the issue, then post `@Coder implement spec #N (size S)` again.
 
-**A spec is labelled `blocked`**
-It failed review twice. Read the findings on the spec issue, decide, then either fix the spec or tell the Coder what to change.
+**A spec or a PR is labelled `blocked`**
+It failed review twice. The label is on the spec issue (the local review) or on the PR (independent mode). Read the findings there, decide, then either fix the spec or tell the Coder what to change.
 
 **The Coder is slow**
 Read the `Timing:` comment on the spec issue.
