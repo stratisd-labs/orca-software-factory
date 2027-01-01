@@ -106,7 +106,7 @@ Labels carry what filters and humans need at a glance:
 | Label | Set by | Meaning |
 | --- | --- | --- |
 | `ready-for-agent` | Planner (via to-spec) | Spec published |
-| `size:S`, `size:M`, `size:L` | Planner | Chooses `implement` or `implement-spec` |
+| `size:S`, `size:M`, `size:L` | Planner | Chooses `implement` or `implement-spec` (supervised: always `implement`, one slice at a time) |
 | `frontend` | Planner, per ticket | Routes the spec to the Designer; the Coder looks up Modern Web Guidance; the Reviewer checks the screens in Chrome DevTools |
 | `blocked` | Reviewer (spec issue), Coder (PR, independent) | Failed review twice; waiting for you |
 
@@ -122,7 +122,7 @@ Orca puts no limit on hand-offs in a room. A chain runs until someone presses **
 
 The mode is per spec, chosen when you forward it and recorded in the forward comment. A project's default is a line in its `CLAUDE.md` (multi-repo: the lead repo's): `Default PR mode: independent` or `Default PR mode: supervised`; without it, supervised. A spec you start directly with the Coder uses the default.
 
-**Independent.** The merge gate is strict, and judged on the head commit: every check green, an approval from the Reviewer's account, and every Claude review comment, nits included, fixed or answered with its thread resolved. The Coder pushes at most one nit round before any request for changes and one fix round after it, so the review loop ends. It merges with the repo's normal merge method, never with `--admin`.
+**Independent.** The merge gate is strict, and judged on the head commit: every check green, an approval from the Reviewer, and every Claude review comment, nits included, fixed or answered with its thread resolved. The Claude review can post from the Reviewer's account, so the Reviewer's approval counts only when it starts with `Reviewer verdict for commit <sha>`, and each review is judged by its own latest verdict. A repo with no Claude review is gated on the other two. The Coder ends its turn after handing the PR to the Reviewer and goes on when the verdict comes back. The Coder pushes at most one nit round before any request for changes and one fix round after it, so the review loop ends. It merges with the repo's normal merge method, never with `--admin`.
 
 **Supervised.** The Planner slices, because it runs on the stronger model; the Coder never re-slices or reorders, and goes back to the Planner when a slice can't be built. The stack is plain PRs: slice `k` lives on `spec-<N>-slice-<k>` and its PR is based on slice `k-1`'s branch. GitHub retargets a PR to `main` only when the merged branch is deleted, so the Coder checks after each merge and changes the base itself. Nothing is ever merged into a branch whose PR is already merged. A fix for an earlier slice goes into a later one, unless you ask for it on the open PR.
 
@@ -153,7 +153,7 @@ One room per project, one spec per feature, one repo per hand-off:
 - The spec lives in the lead repo, usually the backend. Each ticket lives in the repo it changes, as a sub-issue of the spec.
 - API and contract tickets block the UI tickets that use them.
 - Issues are always written `owner/repo#N`. The branch is named after the spec's repo and number, the same in every repo.
-- The Coder finishes one repo's loop (review, then PR) before starting the next. A UI branch is reviewed against the backend branch it depends on.
+- The Coder finishes one repo's loop (review, then PR, and in independent mode the merge) before starting the next. In supervised mode only the last repo's last slice closes the spec. A UI branch is reviewed against the backend branch it depends on.
 
 ## Skills
 
@@ -182,9 +182,9 @@ Bots act on GitHub through accounts set in `config.env`. The Reviewer uses its o
 
 | Decision | Why | Rejected alternative |
 | --- | --- | --- |
-| Review before the PR | No waiting on CI; CI runs once on reviewed code | Review on the PR after CI |
+| Review before the PR, in both modes | No waiting on CI, and CI sees only reviewed code. Independent mode adds a review on the PR for the merge gate | Only reviewing on the PR after CI |
 | The Planner always asks before forwarding | Not every spec should be built now | Auto-forward |
-| Size-based build: `implement` for S/M, `implement-spec` for L | `implement-spec`'s sub-agents and merges are overhead on small changes | Always `implement-spec` |
+| Size-based build: `implement` for S/M, `implement-spec` for L; supervised slices always `implement` | `implement-spec`'s sub-agents and merges are overhead on small changes | Always `implement-spec` |
 | Coder skips its skill's built-in review | The Reviewer does it, with a fresh context | Two reviews |
 | Progress per finished ticket, not every 5 minutes | Agents have no clock; ticket counts are real percentages | Timed status reports |
 | Mode 2 verdict is always yours | A review on someone else's PR goes out under your account | The bot approves or blocks |
