@@ -189,6 +189,11 @@ The Reviewer's local checks miss something CI runs. Add the missing command to t
 **A bot mixes up two projects**
 Each bot's `MEMORY.md` is shared across rooms. Start every request with `[project]`.
 
+## The cloud plugin in a bot
+
+**Is the Azure hook active, and do the plugin's servers answer?**
+In the bot's chat, ask it to run `bash <this repo>/scripts/check-bot-cloud.sh steps` and follow what it prints. It ends with `RESULT: PASS` or `RESULT: FAIL`, read from the session's own transcript. The command that the hook must deny names an `az` that doesn't exist, so it changes nothing even with no hook. A plugin loads when a session starts: after installing or updating it, start a new chat. macOS only so far.
+
 ## Worktrees
 
 **A new worktree is slow to start**
