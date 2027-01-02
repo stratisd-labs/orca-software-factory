@@ -1,7 +1,7 @@
 # Reference for creating this bot in Orca. Orca doesn't read this file:
 # copy these settings into the New bot dialog and the bot's settings.
 
-name: Architect               # exact: install.sh and BOT_PLUGINS find the bot by this name
+name: Architect               # exact: the Planner's prompt @mentions it, and install.sh and BOT_PLUGINS use it
 agent: Claude Code
 model: Opus 5.6               # claude-opus-5-6; few tokens, and a wrong choice is expensive
 model_id: claude-opus-5-6
@@ -23,4 +23,5 @@ skill_sources:
 rooms: every "<project> build" room
 
 # Starts work when: you @mention it in a room, or the Planner does after you said yes.
-# Hands off to: you. It advises; it never builds.
+# Hands off to: Planner (when the Planner asked, the advice was for a spec, or there is something to build).
+# It advises; it never builds.

@@ -1055,6 +1055,42 @@ render_with unset
 expect "a config.env without BIN_DIR gets the default folder" "out: $OUT" arch_has "bash \"$HOME/bin/check-bot-cloud.sh\" steps"
 rm -rf "$T"
 
+# 25. The Planner suggests the Architect and carries the choice into the spec (spec #81, stories 2, 3 and 12).
+plan_has() { grep -qF -- "$1" "$T/repo/out/planner/SOUL.md"; }
+new_sandbox
+render_with unset
+while IFS='|' read -r what words; do
+  expect "the Planner prompt $what" "out/planner/SOUL.md lacks: $words" plan_has "$words"
+done <<'WORDS'
+names the decisions the Architect is for|a new service, a database, an environment, a hosting change or real cost
+asks before involving the Architect|Do you want the Architect's advice first?
+leaves other specs alone|A spec with none of these: don't mention the Architect
+involves it only after a yes|@Architect the owner said yes
+waits before it publishes or forwards|Until it hands back, don't publish or change the spec or ask about forwarding
+continues where it stopped|continue where you stopped
+puts the decision in the spec before forwarding|into the spec's implementation decisions before you ask about forwarding
+makes an approved record or skill part of a ticket|part of a ticket, so the Coder adds it through the usual review
+keeps details out of a shared repo's ticket|no client or project details and no link back
+plans what the Architect hands over later|plan it as any other new request
+takes a hand-back on a spec it did not ask about|also when you didn't ask for the advice
+writes no record or skill itself|Write no record or skill file yourself for a decision the Architect advised on
+carries the approved text into the sub-ticket|The sub-ticket that adds an approved record or skill carries the text and the file
+makes the shared repo ticket its own spec|a spec of its own in that repo
+WORDS
+while IFS='|' read -r what words; do
+  expect "the Architect prompt $what" "out/architect/SOUL.md lacks: $words" arch_has "$words"
+done <<'WORDS'
+hands back to the Planner|one "@Planner" post
+hands back only after the owner chose|once the owner has chosen
+gives the choice and why|the choice (or none) and why
+hands over the approved text|the approved text with the file and repo it goes in
+sends a picked idea to the Planner|picks an idea from Could be better
+leaves the list alone until then|until the owner picks it
+hands back whenever the advice was for a spec|The Planner asked you, or the advice was for a spec
+hands back when nothing was chosen|wants none of the options, or there is nothing to choose
+WORDS
+rm -rf "$T"
+
 echo
 echo "$passes passed, $failures failed"
 [[ "$failures" == 0 ]]
