@@ -105,6 +105,7 @@ This:
 - warns, without stopping, if Node.js 22 or newer isn't installed: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need it
 - never prints `STITCH_API_KEY`, the optional Stitch key in `config.env`: it only says whether one is set
 - sets up Orca for the bots that **already exist** there: it adds each of the five skill folders as a project, sets each bot's model from its `bots/<bot>/bot.yaml` (`model_id`), registers the bots' MCP servers, and renders the prompts and names each bot whose prompt changed since the last run (Orca's command line can't write a prompt, so you paste it). **It names a changed prompt on every run until you confirm it**: after pasting, run `./scripts/install.sh --prompts-pasted`, which records the pasted prompts (the script can't read what is in Orca, so it takes your word). The names are also listed in `~/.local/state/orca-software-factory/prompts/prompts-to-paste.log`, which the confirmation clears. Bots you haven't created yet are skipped and named. Without Orca's command line it warns, lists these steps for you to do by hand, and carries on
+- gives one bot its own Claude Code plugins, from `BOT_PLUGINS` in `config.env`: the `Architect` gets the [cloud-agent-skills](https://github.com/stratisd-labs/cloud-agent-skills) `azure` and `environments` plugins (skills, the hook that blocks Azure changes, and the Microsoft Learn and Azure servers), installed for its folder only, so no other bot loads them. A bot you haven't created yet is skipped. A version older than the line asks for is reported: if your Claude Code pins the marketplace to an old tag, change the tag under `extraKnownMarketplaces` in `~/.claude/settings.json` and run `install.sh` again. If your `config.env` predates this, copy the `BOT_PLUGINS` line from `config.example.env` and add `cloud-agent-skills=stratisd-labs/cloud-agent-skills` to `SKILL_MARKETPLACES`. macOS only so far
 
 **That is everything `install.sh` does. You do three things by hand**, because Orca's command line can't do them:
 
@@ -356,6 +357,8 @@ In this order, so Orca never points at a folder that is gone:
 4. Delete `~/orca-skills` if you no longer want the mirrored skills, and `~/.cache/orca-skill-sync` (the download of Stitch's skills).
 
 The four plugins themselves stay installed in Claude Code until you run `claude plugin uninstall <plugin> --scope user` for each.
+
+The plugins of `BOT_PLUGINS` stay installed for their bot. To remove one, in that bot's folder (`~/.orca/bots/<folder>`): `claude plugin uninstall azure@cloud-agent-skills --scope local`.
 
 ## Troubleshooting
 
