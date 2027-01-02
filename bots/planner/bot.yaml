@@ -19,5 +19,5 @@ skill_sources:
 
 rooms: every "<project> build" room
 
-# Starts work when: you @mention it in a room.
+# Starts work when: you @mention it in a room, or the Architect hands back to it.
 # Hands off to: Architect, only after you say yes to its advice; Coder, only after you answer "forward".

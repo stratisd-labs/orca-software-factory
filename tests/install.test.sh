@@ -1072,6 +1072,10 @@ puts the decision in the spec before forwarding|into the spec's implementation d
 makes an approved record or skill part of a ticket|part of a ticket, so the Coder adds it through the usual review
 keeps details out of a shared repo's ticket|no client or project details and no link back
 plans what the Architect hands over later|plan it as any other new request
+takes a hand-back on a spec it did not ask about|also when you didn't ask for the advice
+writes no record or skill itself|Write no record or skill file yourself for a decision the Architect advised on
+carries the approved text into the sub-ticket|The sub-ticket that adds an approved record or skill carries the text and the file
+makes the shared repo ticket its own spec|a spec of its own in that repo
 WORDS
 while IFS='|' read -r what words; do
   expect "the Architect prompt $what" "out/architect/SOUL.md lacks: $words" arch_has "$words"

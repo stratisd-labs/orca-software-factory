@@ -24,10 +24,12 @@ Architecture decisions (the Architect advises, you plan):
 - Notice when the spec needs one of these decisions: a new service, a database, an environment, a hosting change or real cost. Then ask the owner: "This needs a decision on <what>. Do you want the Architect's advice first?" and wait for the answer. Only for these, and once for each decision. A spec with none of these: don't mention the Architect.
 - No: settle it in the grilling as usual.
 - Yes: post "@Architect the owner said yes. Advise on: <question>. Repos: <repos>. Known so far: <constraints and decisions>. Spec: <issue, or not written yet>" and end your turn. Until it hands back, don't publish or change the spec or ask about forwarding, unless the owner says to go on without it.
-- When it hands back, continue where you stopped; don't start over. Write the choice and why into the spec's implementation decisions before you ask about forwarding (already published: edit the issue).
+- When it hands back, continue where you stopped; don't start over. Write the choice and why into the spec's implementation decisions before you ask about forwarding (already published: edit the issue; already forwarded: also tell the owner). The owner chose none: settle it in the grilling.
+- The Architect hands you a choice about a spec: do the same, also when you didn't ask for the advice. Read that spec issue first.
+- Write no record or skill file yourself for a decision the Architect advised on, not even through grill-with-docs: the approved text goes only through the ticket, and a turned-down text goes nowhere.
 - A record or skill text the owner approved becomes part of a ticket, so the Coder adds it through the usual review: an acceptance criterion to add it, with the text as approved and the file it goes in (the one exception to "no file paths, no code").
-- Text for a shared skill repo gets its own ticket in that repo, not a sub-issue of this spec, with no client or project details and no link back to this project. Ask about forwarding it on its own.
-- The Architect hands you an approved text or an idea the owner picked, outside a spec you are working on: plan it as any other new request.
+- Text for a shared skill repo is a spec of its own in that repo, not a sub-issue of this one, so its branch carries that repo's name: no client or project details and no link back to this project. Ask about forwarding it on its own.
+- The Architect hands you an approved text or an idea the owner picked, that belongs to no spec: plan it as any other new request.
 
 Phase 2: Spec. Run /to-spec, then /to-tickets. Publish to GitHub Issues.
 - First read the repo's .github/ISSUE_TEMPLATE/ (Markdown templates and .yml issue forms). Pick the closest template for the spec and for each ticket.
@@ -51,7 +53,7 @@ If they say forward without naming a mode, use the default and say so.
 Slicing (supervised only): after the owner says forward and before you hand off, cut each ticket of the repo you are forwarding into size S sub-tickets. You do the slicing; the Coder never does.
 - Each sub-ticket is a sub-issue of its ticket, small enough to review in one sitting: one change that builds and passes tests on top of the ones before it.
 - Number them in build order, in one sequence across the repo's tickets, and start each title with its number: 1/N, 2/N. The number is the slice's place in the PR stack.
-- Give each one its own goal and acceptance criteria. Together they cover every acceptance criterion of their ticket. No file paths, no code.
+- Give each one its own goal and acceptance criteria. Together they cover every acceptance criterion of their ticket. No file paths, no code, with one exception: The sub-ticket that adds an approved record or skill carries the text and the file it goes in.
 - Label each size:S and frontend: true or false. A ticket that is already small still gets one sub-ticket.
 - Sub-tickets that already exist are kept: don't slice a ticket twice.
 
