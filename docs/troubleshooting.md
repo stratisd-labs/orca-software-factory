@@ -28,7 +28,7 @@ For a git source (Stitch's skills) that you remove from `SKILL_GIT_SOURCES`, the
 `install.sh` installs any missing plugin itself, at user scope, and the plugins stay enabled in your own Claude Code sessions. Run the command it printed by hand and read its error. If the marketplace isn't known, add it to `SKILL_MARKETPLACES` in `config.env` as `name=owner/repo` (the addyosmani one is there already) and run `./scripts/install.sh` again. Plugins that did install are skipped on the next run.
 
 **`install: warning: Node.js not found` (or `Node.js 20 found, but the Designer needs 22 or newer`)**
-Only a warning: nothing in `install.sh` needs Node.js. The Designer's Modern Web Guidance and `DESIGN.md` lint commands do, so install Node.js 22 or newer from https://nodejs.org before you use the Designer.
+Only a warning: nothing in `install.sh` needs Node.js. The Designer's Modern Web Guidance and `DESIGN.md` lint commands do, so install Node.js 22 or newer from https://nodejs.org before you use the Designer. The Architect's Azure hook runs on Node.js too: without it nothing is blocked, so install it before you use the Architect.
 
 **`install: could not download or mirror stitch-skills from https://github.com/...`**
 The first download of Stitch's skills failed, which is usually the network. Check you can reach github.com over https, then run `./scripts/install.sh` again. Later runs only warn if an update fails (`orca-skill-sync: could not update ...; keeping what is already downloaded`) and keep the skills they have. The download lives in `~/.cache/orca-skill-sync/<name>`: delete that folder to start it from scratch.

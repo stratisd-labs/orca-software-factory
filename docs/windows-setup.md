@@ -18,7 +18,7 @@ Everything below uses the Windows PowerShell that comes with Windows (5.1). Powe
 | [Node.js](https://nodejs.org) 22 or newer (Designer and Reviewer bots, and the Architect's Azure hook) | `node --version` | nodejs.org |
 | [Google Chrome](https://www.google.com/chrome/) (Reviewer bot) | Open it | google.com/chrome |
 
-Node.js runs the Designer's commands (Modern Web Guidance and the `DESIGN.md` lint) and the MCP servers (Chrome DevTools for the Reviewer, Stitch for the Designer), and Chrome is what the Reviewer's DevTools server opens. Nothing in steps 1 to 6 needs them, so you can add them later. `git` (from Git for Windows) also downloads Stitch's skills in step 4. Optional: a Google Stitch API key, and a Claude account that can make Claude designs (see [the Designer's design backends](../README.md#the-designers-design-backends)).
+Node.js runs the Designer's commands (Modern Web Guidance and the `DESIGN.md` lint), the MCP servers (Chrome DevTools for the Reviewer, Stitch for the Designer) and the Architect's Azure hook (without Node.js it blocks nothing), and Chrome is what the Reviewer's DevTools server opens. Nothing in steps 1 to 6 needs them, so you can add them later. `git` (from Git for Windows) also downloads Stitch's skills in step 4. Optional: a Google Stitch API key, and a Claude account that can make Claude designs (see [the Designer's design backends](../README.md#the-designers-design-backends)).
 
 The agents need Git Bash because Claude Code on Windows runs its commands through bash, and the projects' `scripts/check.sh` is a bash script that the Coder and Reviewer run before every hand-off. Without it they can't run the checks.
 
@@ -231,6 +231,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\orca-software-fact
 ```
 
 It installs each plugin for that bot's folder only, updates it, and can be run again safely. A bot that does not exist yet is skipped and named. A version older than the line asks for is reported: if your Claude Code pins the marketplace to an old tag, change the tag under `extraKnownMarketplaces` in `%USERPROFILE%\.claude\settings.json` and run it again. Then start a new chat with the bot. **The Azure hook runs on Node.js: without it nothing is blocked.** If your `config.env` predates `BOT_PLUGINS`, copy that line from `config.example.env` and add `cloud-agent-skills=stratisd-labs/cloud-agent-skills` to `SKILL_MARKETPLACES`.
+
+### Add each project
 
 Then add each project, as in [README step 6](../README.md#6-add-each-project). The Windows difference is the repo's **Setup Script**. In Orca, set it to:
 

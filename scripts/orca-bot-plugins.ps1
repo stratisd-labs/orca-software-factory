@@ -50,7 +50,16 @@ function Get-Setting([string]$Text, [string]$Name) {
 function Read-ClaudeJson([string]$Relative) {
   $file = Join-Path (Join-Path $HomeDir '.claude') $Relative
   if (-not (Test-Path -LiteralPath $file)) { return $null }
-  try { return (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json) } catch { return $null }
+  try { return ([System.IO.File]::ReadAllText($file) | ConvertFrom-Json) } catch { return $null }
+}
+
+# A folder as it can be pasted into PowerShell.
+function Format-Quoted([string]$Path) { return "'" + $Path.Replace("'", "''") + "'" }
+
+# A variable set to nothing would stay set (and empty) on newer PowerShell, so a $null one is removed.
+function Set-EnvironmentValue([string]$Name, $Value) {
+  if ($null -eq $Value) { Remove-Item -LiteralPath "Env:$Name" -ErrorAction SilentlyContinue }
+  else { [System.Environment]::SetEnvironmentVariable($Name, $Value) }
 }
 
 function Get-BotFolder([string]$Name) {
@@ -59,7 +68,7 @@ function Get-BotFolder([string]$Name) {
   foreach ($dir in Get-ChildItem -LiteralPath $bots -Directory) {
     $file = Join-Path $dir.FullName 'bot.json'
     if (-not (Test-Path -LiteralPath $file)) { continue }
-    try { $bot = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json } catch { continue }
+    try { $bot = [System.IO.File]::ReadAllText($file) | ConvertFrom-Json } catch { continue }
     if ($bot.name -ceq $Name) { return $dir.FullName }
   }
   return $null
@@ -142,7 +151,7 @@ $claudeEnv = @{
 $saved = @{}
 foreach ($key in $claudeEnv.Keys) {
   $saved[$key] = [System.Environment]::GetEnvironmentVariable($key)
-  [System.Environment]::SetEnvironmentVariable($key, $claudeEnv[$key])
+  Set-EnvironmentValue $key $claudeEnv[$key]
 }
 $missing = @()
 $refreshed = @()
@@ -171,14 +180,14 @@ try {
       $hint = ''
       if (-not $sources[$market]) { $hint = " If '$market' isn't a marketplace Claude Code already knows, add it to SKILL_MARKETPLACES in config.env as $market=owner/repo, then run this again." }
       Say "warning: could not install $entry for $bot.$hint$(Get-PinNote $market)"
-      Say "  by hand: cd $folder; claude plugin install $entry --scope local"
+      Say "  by hand: cd $(Format-Quoted $folder); claude plugin install $entry --scope local"
       continue
     }
     if (-not (Invoke-Claude @('update', $entry, '--scope', 'local') $folder)) {
-      Say "warning: update failed for $entry of $bot. To try by hand: cd $folder; claude plugin update $entry --scope local"
+      Say "warning: update failed for $entry of $bot. To try by hand: cd $(Format-Quoted $folder); claude plugin update $entry --scope local"
     }
     $record = @((Read-ClaudeJson (Join-Path 'plugins' 'installed_plugins.json')).plugins.$entry) |
-      Where-Object { $_.scope -eq 'local' -and $_.projectPath -and $_.projectPath.TrimEnd('\', '/') -eq $folder.TrimEnd('\', '/') } |
+      Where-Object { $_.scope -eq 'local' -and $_.projectPath -and $_.projectPath.Replace('\', '/').TrimEnd('/') -eq $folder.Replace('\', '/').TrimEnd('/') } |
       Select-Object -First 1
     $version = "$($record.version)"
     if ($version -notmatch '^([0-9]+)\.') {
@@ -190,7 +199,7 @@ try {
     }
   }
 } finally {
-  foreach ($key in $claudeEnv.Keys) { [System.Environment]::SetEnvironmentVariable($key, $saved[$key]) }
+  foreach ($key in $claudeEnv.Keys) { Set-EnvironmentValue $key $saved[$key] }
 }
 if ($missing.Count -gt 0) {
   Say "bots not created in Orca yet: $($missing -join ', '). Create them, then run this again."

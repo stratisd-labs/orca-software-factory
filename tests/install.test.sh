@@ -802,6 +802,17 @@ expect "a failed update warns and still checks the version" "out: $OUT" out_has 
 expect "and says the update failed" "out: $OUT" out_has "warning: update failed for azure@cloud-agent-skills"
 rm -rf "$T"
 
+new_sandbox
+cache_all
+bot_home "my bot's" Architect
+STUB_FAIL_INSTALL="azure@cloud-agent-skills" STUB_FAIL_UPDATE="environments@cloud-agent-skills" run_install
+quoted="'$(printf '%s' "$T/home/.orca/bots/my bot's" | sed "s/'/'\\\\''/g")'"
+expect "the by-hand install command quotes the folder" "out: $OUT" \
+  grep -qF -- "cd $quoted && claude plugin install azure@cloud-agent-skills --scope local" <<< "$OUT"
+expect "the by-hand update command quotes it too" "out: $OUT" \
+  grep -qF -- "cd $quoted && claude plugin update environments@cloud-agent-skills --scope local" <<< "$OUT"
+expect "and the quoted command works" "cd" bash -c "cd $quoted"
+
 # 22. A cloud plugin enabled for the user would reach every bot: say so, change nothing.
 new_sandbox
 cache_all

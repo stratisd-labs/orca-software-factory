@@ -18,14 +18,18 @@ Architect|environments@cloud-agent-skills|1
 # The stand-in: logs each call, and records --scope local installs the way the real CLI does.
 #   STUB_FAIL_INSTALL / STUB_FAIL_UPDATE name a plugin whose step fails.
 #   STUB_VERSIONS is "azure=2.0.0 environments=1.0.0" (what an install or update gives).
+#   STUB_FLIP_SLASHES records the folder with the other kind of slash.
+# Like the real CLI, it writes UTF-8 without a byte order mark (5.1 would otherwise write ANSI).
 $stub = @'
 $line = "claude $($args -join ' ')"
-Add-Content -LiteralPath $env:STUB_LOG -Value $line
-Add-Content -LiteralPath $env:STUB_LOG -Value "env CLAUDE_CONFIG_DIR=$(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { 'unset' })"
+function Log($text) { [System.IO.File]::AppendAllText($env:STUB_LOG, "$text`n") }
+Log $line
+# Removed and empty are different: say which.
+Log "env CLAUDE_CONFIG_DIR=$(if (Test-Path Env:CLAUDE_CONFIG_DIR) { "set:$env:CLAUDE_CONFIG_DIR" } else { 'unset' })"
 if ($args.Count -lt 3 -or $args[0] -ne 'plugin') { exit 0 }
 $verb = $args[1]; $id = $args[2]
 if ($verb -ne 'install' -and $verb -ne 'update') { exit 0 }
-Add-Content -LiteralPath $env:STUB_LOG -Value "cwd $((Get-Location).ProviderPath) $line"
+Log "cwd $((Get-Location).ProviderPath) $line"
 if ($verb -eq 'install' -and $id -eq $env:STUB_FAIL_INSTALL) { exit 1 }
 if ($verb -eq 'update' -and $id -eq $env:STUB_FAIL_UPDATE) { exit 1 }
 $version = '3.0.0'
@@ -34,13 +38,14 @@ $dir = Join-Path (Join-Path $env:STUB_HOME '.claude') 'plugins'
 New-Item -ItemType Directory -Path $dir -Force | Out-Null
 $file = Join-Path $dir 'installed_plugins.json'
 $entries = @()
-if (Test-Path -LiteralPath $file) { $entries = @((Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).records) }
+if (Test-Path -LiteralPath $file) { $entries = @(([System.IO.File]::ReadAllText($file) | ConvertFrom-Json).records) }
 $cwd = (Get-Location).ProviderPath
+if ($env:STUB_FLIP_SLASHES) { if ($cwd.Contains('\')) { $cwd = $cwd.Replace('\', '/') } else { $cwd = $cwd.Replace('/', '\') } }
 $entries = @($entries | Where-Object { -not ($_.id -eq $id -and $_.projectPath -eq $cwd) })
 $entries += [pscustomobject]@{ id = $id; projectPath = $cwd; version = $version }
 $plugins = @{}
 foreach ($e in $entries) { $plugins[$e.id] = @($plugins[$e.id]) + [pscustomobject]@{ scope = 'local'; projectPath = $e.projectPath; version = $e.version } | Where-Object { $_ } }
-@{ version = 2; plugins = $plugins; records = $entries } | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $file
+[System.IO.File]::WriteAllText($file, (@{ version = 2; plugins = $plugins; records = $entries } | ConvertTo-Json -Depth 10))
 exit 0
 '@
 
@@ -72,7 +77,7 @@ function Invoke-Setup($W, [hashtable]$Environment = @{}, [string]$Path = '') {
   $env1 = @{
     PATH = $(if ($Path) { $Path } else { (Join-Path $W 'stub') + [System.IO.Path]::PathSeparator + $env:PATH })
     STUB_LOG = (Join-Path $W 'log'); STUB_HOME = (Join-Path $W 'home')
-    STUB_FAIL_INSTALL = ''; STUB_FAIL_UPDATE = ''; STUB_VERSIONS = 'azure=3.0.0 environments=1.0.0'
+    STUB_FAIL_INSTALL = ''; STUB_FAIL_UPDATE = ''; STUB_FLIP_SLASHES = ''; STUB_VERSIONS = 'azure=3.0.0 environments=1.0.0'
   }
   foreach ($key in $Environment.Keys) { $env1[$key] = $Environment[$key] }
   return Invoke-Script $script @('-Config', (Join-Path $W 'config.env'), '-HomeDir', (Join-Path $W 'home')) $env1
@@ -94,7 +99,7 @@ Test-Case 'installs and updates both plugins in the Architect folder, found by i
     Assert-True ($log.Contains("cwd $dir claude plugin update $p@cloud-agent-skills --scope local")) "no update of $p"
     Assert-True (-not $log.Contains("plugin install $p@cloud-agent-skills --scope user")) "$p installed for the user"
   }
-  Assert-True (-not $log.Contains('/some/orca/profile')) 'CLAUDE_CONFIG_DIR reached claude'
+  Assert-True (-not $log.Contains('env CLAUDE_CONFIG_DIR=set:')) "CLAUDE_CONFIG_DIR was not removed for claude: $log"
   Assert-True ($log.Contains('claude plugin marketplace add stratisd-labs/cloud-agent-skills')) 'marketplace not added'
   Assert-Match $r.Out 'Architect has azure@cloud-agent-skills 3\.0\.0' 'report'
   Assert-True ($r.Out -notmatch 'older than') 'a current version is reported as old'
@@ -224,6 +229,41 @@ Test-Case 'without Claude Code it stops before changing anything' {
   $r = Invoke-Setup $w @{} (New-GitOnlyPath (Join-Path $w 'gitonly'))
   Assert-True ($r.ExitCode -ne 0) 'ran without claude'
   Assert-Match $r.Err 'Claude Code not found' 'why'
+}
+
+# Only Windows PowerShell 5.1 reads a file without a byte order mark as ANSI, so there this can fail.
+# (The name is made from code points: 5.1 would misread it in this file.)
+Test-Case 'a home folder and a bot name that are not plain ASCII are read right' {
+  $greek = -join ([char[]](0x03A3, 0x03C4, 0x03C1, 0x03B1, 0x03C4, 0x03AE, 0x03C2))
+  $w = New-Sandbox ($defaultConfig.Replace('Architect|', "$greek|"))
+  $userHome = Join-Path $w $greek
+  Add-Bot $w 'architect' $greek
+  Rename-Item -LiteralPath (Join-Path $w 'home') -NewName $greek
+  $r = Invoke-Script $script @('-Config', (Join-Path $w 'config.env'), '-HomeDir', $userHome) @{
+    PATH = (Join-Path $w 'stub') + [System.IO.Path]::PathSeparator + $env:PATH
+    STUB_LOG = (Join-Path $w 'log'); STUB_HOME = $userHome; STUB_VERSIONS = 'azure=2.0.0 environments=1.0.0'
+    STUB_FAIL_INSTALL = ''; STUB_FAIL_UPDATE = ''; STUB_FLIP_SLASHES = ''
+  }
+  Assert-Equal $r.ExitCode 0 "exit code (stderr: $($r.Err))"
+  Assert-True ((Get-Log $w).Contains('--scope local')) "the bot was not found: $($r.Out)"
+  Assert-True ($r.Out -notmatch 'could not tell which version') "the version was not read: $($r.Out)"
+  Assert-Match $r.Out 'older than the version 3 it needs' 'the old version is reported'
+}
+
+Test-Case 'the recorded folder matches with either kind of slash' {
+  $w = New-Sandbox
+  Add-Bot $w 'architect' 'Architect'
+  $r = Invoke-Setup $w @{ STUB_FLIP_SLASHES = '1' }
+  Assert-Match $r.Out 'Architect has azure@cloud-agent-skills 3\.0\.0' "version: $($r.Out)"
+}
+
+Test-Case 'the by-hand command quotes a folder with a space and an apostrophe' {
+  $w = New-Sandbox
+  Add-Bot $w "my bot's" 'Architect'
+  $r = Invoke-Setup $w @{ STUB_FAIL_INSTALL = 'azure@cloud-agent-skills'; STUB_FAIL_UPDATE = 'environments@cloud-agent-skills' }
+  $quoted = "'" + (Get-BotDir $w "my bot's").Replace("'", "''") + "'"
+  Assert-True ($r.Out.Contains("cd $quoted; claude plugin install azure@cloud-agent-skills --scope local")) "install command: $($r.Out)"
+  Assert-True ($r.Out.Contains("cd $quoted; claude plugin update environments@cloud-agent-skills --scope local")) "update command: $($r.Out)"
 }
 
 Test-Case 'the Windows guide names the script, the setting and how to remove a plugin' {

@@ -439,6 +439,9 @@ marketplace_pin() {
   printf '%s' "$ref"
 }
 
+# A folder as it can be pasted into a shell.
+quoted() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
 pin_note() {  # marketplace -> a sentence about its pin, or nothing
   local ref
   ref="$(marketplace_pin "$1")"
@@ -482,11 +485,11 @@ setup_bot_plugins() {
         hint=" If '$marketplace' isn't a marketplace Claude Code already knows, add it to SKILL_MARKETPLACES in config.env as $marketplace=owner/repo, then run this again."
       fi
       say "warning: could not install $entry for $bot.$hint$(pin_note "$marketplace")"
-      say "  by hand: cd $folder && claude plugin install $entry --scope local"
+      say "  by hand: cd $(quoted "$folder") && claude plugin install $entry --scope local"
       continue
     fi
     (cd "$folder" && claude_plugin update "$entry" --scope local </dev/null) \
-      || say "warning: update failed for $entry of $bot. To try by hand: cd $folder && claude plugin update $entry --scope local"
+      || say "warning: update failed for $entry of $bot. To try by hand: cd $(quoted "$folder") && claude plugin update $entry --scope local"
     version="$(E="$entry" D="$(cd "$folder" && pwd -P)" claude_json plugins/installed_plugins.json \
       '(map { $_->{version} } grep { $_->{scope} eq "local" && $_->{projectPath} eq $ENV{D} } @{ $d->{plugins}{$ENV{E}} || [] })[0]')"
     if [[ ! "$version" =~ ^([0-9]+)\. ]]; then
