@@ -2,6 +2,19 @@
 
 All notable changes, newest first. From 1.1.0 on, [release-please](https://github.com/googleapis/release-please) writes this file from the conventional commit titles when a release PR is merged: do not edit it by hand. A change to a bot's prompt is a `feat` or a `fix` with the bot's name as its commit scope (`fix(coder): ...`), so a change in how a bot behaves stays traceable here. Versions up to 1.0.0 were written by hand, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [1.3.0](https://github.com/stratisd-labs/orca-software-factory/compare/v1.2.0...v1.3.0) (2027-01-02)
+
+
+### Features
+
+* **coder:** open supervised pull requests as drafts ([47fda2e](https://github.com/stratisd-labs/orca-software-factory/commit/47fda2ec4e4162337c1d077eec0abac255b0e45b))
+* **coder:** open supervised pull requests as drafts ([1b3d497](https://github.com/stratisd-labs/orca-software-factory/commit/1b3d497a9968c9634f17482ea57689684437bf8e))
+
+
+### Documentation
+
+* say supervised pull requests open as drafts ([8a82b51](https://github.com/stratisd-labs/orca-software-factory/commit/8a82b51c5a7531350b2d6ce37c2cc46f2a00923a))
+
 ## [1.2.0](https://github.com/stratisd-labs/orca-software-factory/compare/v1.1.0...v1.2.0) (2027-01-01)
 
 
