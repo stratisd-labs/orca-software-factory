@@ -166,7 +166,7 @@ if command -v node >/dev/null; then
   node_major="$(node --version 2>/dev/null | sed -n 's/^v\([0-9][0-9]*\)\..*/\1/p')"
 fi
 if [[ -z "$node_major" ]]; then
-  say "warning: Node.js not found. The Designer needs Node.js 22 or newer for Modern Web Guidance and the DESIGN.md lint: install it from https://nodejs.org"
+  say "warning: Node.js not found. The Designer needs Node.js 22 or newer for Modern Web Guidance and the DESIGN.md lint: install it from https://nodejs.org. The Architect's Azure hook runs on Node.js too: without it nothing is blocked"
 elif (( node_major < 22 )); then
   say "warning: Node.js $node_major found, but the Designer needs 22 or newer for Modern Web Guidance and the DESIGN.md lint: update it from https://nodejs.org"
 fi
@@ -439,6 +439,9 @@ marketplace_pin() {
   printf '%s' "$ref"
 }
 
+# A folder as it can be pasted into a shell.
+quoted() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
 pin_note() {  # marketplace -> a sentence about its pin, or nothing
   local ref
   ref="$(marketplace_pin "$1")"
@@ -447,7 +450,10 @@ pin_note() {  # marketplace -> a sentence about its pin, or nothing
 
 # shellcheck disable=SC2016
 setup_bot_plugins() {
-  local line bot entry min folder marketplace source_repo pin version
+  local line bot entry min folder marketplace source_repo pin version hint
+  if [[ -z "${BOT_PLUGINS+set}" ]]; then
+    say "no BOT_PLUGINS line in config.env, so no bot got its own plugins (the Architect's cloud skills, hook and servers): copy that line from config.example.env, and add cloud-agent-skills to SKILL_MARKETPLACES"
+  fi
   (( ${#bot_plugins[@]} > 0 )) || return 0
   echo
   for line in "${bot_plugins[@]}"; do
@@ -474,12 +480,16 @@ setup_bot_plugins() {
     refresh_marketplace "$marketplace"
     # Installing what is already installed succeeds and changes nothing; only the update moves a version.
     if ! (cd "$folder" && claude_plugin install "$entry" --scope local </dev/null); then
-      say "warning: could not install $entry for $bot.$(pin_note "$marketplace")"
-      say "  by hand: cd $folder && claude plugin install $entry --scope local"
+      hint=""
+      if [[ -z "$(marketplace_source "$marketplace")" ]]; then
+        hint=" If '$marketplace' isn't a marketplace Claude Code already knows, add it to SKILL_MARKETPLACES in config.env as $marketplace=owner/repo, then run this again."
+      fi
+      say "warning: could not install $entry for $bot.$hint$(pin_note "$marketplace")"
+      say "  by hand: cd $(quoted "$folder") && claude plugin install $entry --scope local"
       continue
     fi
     (cd "$folder" && claude_plugin update "$entry" --scope local </dev/null) \
-      || say "warning: update failed for $entry of $bot. To try by hand: cd $folder && claude plugin update $entry --scope local"
+      || say "warning: update failed for $entry of $bot. To try by hand: cd $(quoted "$folder") && claude plugin update $entry --scope local"
     version="$(E="$entry" D="$(cd "$folder" && pwd -P)" claude_json plugins/installed_plugins.json \
       '(map { $_->{version} } grep { $_->{scope} eq "local" && $_->{projectPath} eq $ENV{D} } @{ $d->{plugins}{$ENV{E}} || [] })[0]')"
     if [[ ! "$version" =~ ^([0-9]+)\. ]]; then

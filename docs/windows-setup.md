@@ -15,10 +15,10 @@ Everything below uses the Windows PowerShell that comes with Windows (5.1). Powe
 | [GitHub CLI](https://cli.github.com), signed in to every account the bots act as | `gh auth status` | cli.github.com |
 | [Git for Windows](https://git-scm.com/download/win), with **Git Bash** (it is part of the installer) | `git --version` and `& 'C:\Program Files\Git\bin\bash.exe' --version` (a bare `bash` can be WSL's) | git-scm.com |
 | Windows PowerShell 5.1 | `$PSVersionTable.PSVersion` | Already part of Windows |
-| [Node.js](https://nodejs.org) 22 or newer (Designer and Reviewer bots) | `node --version` | nodejs.org |
+| [Node.js](https://nodejs.org) 22 or newer (Designer and Reviewer bots, and the Architect's Azure hook) | `node --version` | nodejs.org |
 | [Google Chrome](https://www.google.com/chrome/) (Reviewer bot) | Open it | google.com/chrome |
 
-Node.js runs the Designer's commands (Modern Web Guidance and the `DESIGN.md` lint) and the MCP servers (Chrome DevTools for the Reviewer, Stitch for the Designer), and Chrome is what the Reviewer's DevTools server opens. Nothing in steps 1 to 6 needs them, so you can add them later. `git` (from Git for Windows) also downloads Stitch's skills in step 4. Optional: a Google Stitch API key, and a Claude account that can make Claude designs (see [the Designer's design backends](../README.md#the-designers-design-backends)).
+Node.js runs the Designer's commands (Modern Web Guidance and the `DESIGN.md` lint), the MCP servers (Chrome DevTools for the Reviewer, Stitch for the Designer) and the Architect's Azure hook (without Node.js it blocks nothing), and Chrome is what the Reviewer's DevTools server opens. Nothing in steps 1 to 6 needs them, so you can add them later. `git` (from Git for Windows) also downloads Stitch's skills in step 4. Optional: a Google Stitch API key, and a Claude account that can make Claude designs (see [the Designer's design backends](../README.md#the-designers-design-backends)).
 
 The agents need Git Bash because Claude Code on Windows runs its commands through bash, and the projects' `scripts/check.sh` is a bash script that the Coder and Reviewer run before every hand-off. Without it they can't run the checks.
 
@@ -31,7 +31,7 @@ Copy-Item config.example.env config.env
 notepad config.env
 ```
 
-Fill in the GitHub accounts, as the comments in the file say. Only the `GITHUB_*` lines matter on Windows. The rest of `config.env` is read by `install.sh`, which you don't run. Keep a copy of `config.env` somewhere safe: it is git-ignored, so deleting the folder deletes it.
+Fill in the GitHub accounts, as the comments in the file say. Only the `GITHUB_*` lines matter on Windows, and `SKILL_PLUGINS`, `SKILL_MARKETPLACES` and `BOT_PLUGINS` for [one bot's own plugins](#one-bots-own-plugins). The rest of `config.env` is read by `install.sh`, which you don't run. Keep a copy of `config.env` somewhere safe: it is git-ignored, so deleting the folder deletes it.
 
 ## 2. Install the skill plugins
 
@@ -222,6 +222,18 @@ Follow [README step 5](../README.md#5-create-the-bots-in-orca) for the four bots
 
   Check a bot's servers by name with `(orca bot tools --bot Reviewer --json | ConvertFrom-Json).result.own.name`. Don't run `orca bot tools --bot Designer` on its own: it prints each server's full command, and the Designer's contains your Stitch key in plain text. To change one, remove it first with `orca bot tools rm chrome-devtools --bot Reviewer`, then add it again.
 
+### One bot's own plugins
+
+`BOT_PLUGINS` in `config.env` lists plugins that one bot gets and no other: the `Architect` gets the [cloud-agent-skills](https://github.com/stratisd-labs/cloud-agent-skills) `azure` and `environments` plugins (skills, the hook that blocks Azure changes, and the Microsoft Learn and Azure servers). Once the bot exists, run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\orca-software-factory\scripts\orca-bot-plugins.ps1
+```
+
+It installs each plugin for that bot's folder only, updates it, and can be run again safely. A bot that does not exist yet is skipped and named. A version older than the line asks for is reported: if your Claude Code pins the marketplace to an old tag, change the tag under `extraKnownMarketplaces` in `%USERPROFILE%\.claude\settings.json` and run it again. Then start a new chat with the bot. **The Azure hook runs on Node.js: without it nothing is blocked.** If your `config.env` predates `BOT_PLUGINS`, copy that line from `config.example.env` and add `cloud-agent-skills=stratisd-labs/cloud-agent-skills` to `SKILL_MARKETPLACES`.
+
+### Add each project
+
 Then add each project, as in [README step 6](../README.md#6-add-each-project). The Windows difference is the repo's **Setup Script**. In Orca, set it to:
 
 ```text
@@ -268,6 +280,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\bin\orca-skill-syn
 
 Each prints the version it mirrored. The last one fetches Stitch's newest skills; it is not a plugin, so there is no `claude plugin update` for it. If you remove a plugin you no longer want, delete its scheduled task as in [Uninstalling](#uninstalling); its mirrored folder and the plugin itself stay until you remove them.
 
+Then update the bots' own plugins with the script in [One bot's own plugins](#one-bots-own-plugins).
+
 ## Uninstalling
 
 First, in Orca, unlink the skill projects from each bot and remove all five from Orca (`mattpocock-skills`, `agent-skills`, `demolab`, `modern-web-guidance` and `stitch-skills`), and remove the MCP servers you added (`orca bot tools rm chrome-devtools --bot Reviewer`, and `orca bot tools rm stitch --bot Designer` if you added Stitch), so Orca never points at a folder or server that is gone. Then:
@@ -280,6 +294,8 @@ Unregister-ScheduledTask -TaskName 'orca-skill-sync modern-web-guidance' -Confir
 Unregister-ScheduledTask -TaskName 'orca-skill-sync stitch-skills' -Confirm:$false
 Remove-Item $HOME\bin\orca-skill-sync.ps1, $HOME\bin\orca-worktree-setup.ps1
 ```
+
+The plugins of `BOT_PLUGINS` stay installed for their bot. To remove one, in that bot's folder (`%USERPROFILE%\.orca\bots\<folder>`): `claude plugin uninstall azure@cloud-agent-skills --scope local`.
 
 The mirrored skills in `%USERPROFILE%\orca-skills` and the download of Stitch's skills in `%USERPROFILE%\.cache\orca-skill-sync` stay until you delete them. Clear each repo's Setup Script in Orca if you remove the worktree script.
 

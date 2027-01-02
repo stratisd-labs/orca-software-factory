@@ -69,7 +69,7 @@ You choose the mode when you forward a spec. The Planner recommends the project'
 - [Claude Code](https://code.claude.com), signed in
 - [GitHub CLI](https://cli.github.com) signed in to every account the bots act as
 - `git` (it downloads Stitch's skills)
-- [Node.js](https://nodejs.org) 22 or newer and Google Chrome: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need Node.js, and the Reviewer's Chrome DevTools server needs both. `install.sh` only warns if Node.js is missing, so you can add them later
+- [Node.js](https://nodejs.org) 22 or newer and Google Chrome: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need Node.js, so does the Architect's Azure hook (without it nothing is blocked), and the Reviewer's Chrome DevTools server needs both. `install.sh` only warns if Node.js is missing, so you can add them later
 - Optional: a Google Stitch API key (`STITCH_API_KEY` in `config.env`), and a Claude account that can make Claude designs; see [the Designer's design backends](#the-designers-design-backends)
 
 No project has to exist first. `install.sh` installs the four skill plugins (`mattpocock-skills`, `agent-skills`, `demolab`, `modern-web-guidance`) itself, at user scope, so they stay enabled in your own Claude Code sessions too, and downloads the fifth skill source, Stitch's design skills (`stitch-skills`), which is not a plugin. Together they make the five skill folders in `~/orca-skills`.
@@ -101,10 +101,10 @@ This:
 - installs any skill plugin that is missing, at user scope (it adds each marketplace that isn't built in first, from `SKILL_MARKETPLACES` in `config.env`). The plugins stay enabled; plugins already installed are updated
 - downloads the skills in `SKILL_GIT_SOURCES` (Stitch's design skills, which are not a Claude Code plugin) with a shallow `git` clone in `~/.cache/orca-skill-sync`, and updates it on every run
 - starts an hourly launchd job per plugin and per git source that mirrors its skills into `~/orca-skills/<name>/.claude/skills`
-- warns, without stopping, if Node.js 22 or newer isn't installed: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need it
+- warns, without stopping, if Node.js 22 or newer isn't installed: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need it, and the Architect's Azure hook blocks nothing without Node.js
 - never prints `STITCH_API_KEY`, the optional Stitch key in `config.env`: it only says whether one is set
 - sets up Orca for the bots that **already exist** there: it adds each of the five skill folders as a project, sets each bot's model from its `bots/<bot>/bot.yaml` (`model_id`), registers the bots' MCP servers, and renders the prompts and names each bot whose prompt changed since the last run (Orca's command line can't write a prompt, so you paste it). **It names a changed prompt on every run until you confirm it**: after pasting, run `./scripts/install.sh --prompts-pasted`, which records the pasted prompts (the script can't read what is in Orca, so it takes your word). The names are also listed in `~/.local/state/orca-software-factory/prompts/prompts-to-paste.log`, which the confirmation clears. Bots you haven't created yet are skipped and named. Without Orca's command line it warns, lists these steps for you to do by hand, and carries on
-- gives one bot its own Claude Code plugins, from `BOT_PLUGINS` in `config.env`: the `Architect` gets the [cloud-agent-skills](https://github.com/stratisd-labs/cloud-agent-skills) `azure` and `environments` plugins (skills, the hook that blocks Azure changes, and the Microsoft Learn and Azure servers), installed for its folder only, so no other bot loads them. A bot you haven't created yet is skipped. A version older than the line asks for is reported: if your Claude Code pins the marketplace to an old tag, change the tag under `extraKnownMarketplaces` in `~/.claude/settings.json` and run `install.sh` again. If your `config.env` predates this, copy the `BOT_PLUGINS` line from `config.example.env` and add `cloud-agent-skills=stratisd-labs/cloud-agent-skills` to `SKILL_MARKETPLACES`. macOS only so far
+- gives one bot its own Claude Code plugins, from `BOT_PLUGINS` in `config.env`: the `Architect` gets the [cloud-agent-skills](https://github.com/stratisd-labs/cloud-agent-skills) `azure` and `environments` plugins (skills, the hook that blocks Azure changes, and the Microsoft Learn and Azure servers), installed for its folder only, so no other bot loads them. A bot you haven't created yet is skipped. A version older than the line asks for is reported: if your Claude Code pins the marketplace to an old tag, change the tag under `extraKnownMarketplaces` in `~/.claude/settings.json` and run `install.sh` again. If your `config.env` predates this, copy the `BOT_PLUGINS` line from `config.example.env` and add `cloud-agent-skills=stratisd-labs/cloud-agent-skills` to `SKILL_MARKETPLACES`. On Windows, [`orca-bot-plugins.ps1`](docs/windows-setup.md#one-bots-own-plugins) does the same
 
 **That is everything `install.sh` does. You do three things by hand**, because Orca's command line can't do them:
 
@@ -286,6 +286,7 @@ orca-software-factory/
 │   ├── check-bot-cloud.sh       # run in a bot's chat: the cloud plugin's hook and servers work there
 │   ├── orca-skill-sync.sh       # mirrors a plugin's skills for the bots (launchd)
 │   ├── orca-skill-sync.ps1      # the same, for Windows (Task Scheduler)
+│   ├── orca-bot-plugins.ps1     # Windows: one bot's own plugins (BOT_PLUGINS)
 │   ├── orca-worktree-setup.sh   # clones node_modules, .env and caches into new worktrees
 │   └── orca-worktree-setup.ps1  # the same, for Windows
 ├── .github/workflows/
