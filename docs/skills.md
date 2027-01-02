@@ -11,11 +11,12 @@ Which skills each bot uses, which it must never use, and why.
 | [google-gemini/demolab](https://github.com/google-gemini/demolab) | Plugin `demolab@demolab` (Gemini's `gemini-frontend-design`) | `~/orca-skills/demolab`, mirrored hourly |
 | Modern Web Guidance | Plugin `modern-web-guidance@googlechrome` | `~/orca-skills/modern-web-guidance`, mirrored hourly |
 | [google-labs-code/stitch-skills](https://github.com/google-labs-code/stitch-skills) | A public git repository, not a plugin | `~/orca-skills/stitch-skills`, mirrored hourly from its newest commit |
+| [cloud-agent-skills](https://github.com/stratisd-labs/cloud-agent-skills) | Plugins `azure@cloud-agent-skills` and `environments@cloud-agent-skills` (`BOT_PLUGINS`) | Installed in the Architect's own bot folder, with their hook and servers; not mirrored |
 | The project's own skills | Each repo's `.claude/skills/` (and `.agents/skills/`) | The worktree: workers run inside the repo |
 
 mattpocock runs the pipeline: grilling, spec, tickets, implement, TDD, code review. addyosmani fills what mattpocock lacks: frontend engineering, working from official framework docs, accessibility, security. The repo's own skills hold that project's conventions and win over all the plugins when they conflict.
 
-Every bot can see every mirrored skill. What a bot actually uses is decided by its prompt: an allowed list and a never list.
+A bot sees the skills of the folders linked to it, and only the Architect has the cloud plugins. What a bot actually uses is decided by its prompt: an allowed list and a never list.
 
 ## Planner
 
@@ -78,6 +79,18 @@ Every bot can see every mirrored skill. What a bot actually uses is decided by i
 | Playwright video | Only when the spec asks for one. |
 
 **Never:** `code-review-and-quality` (`code-review` replaces it), `tdd`, `diagnosing-bugs`, `implement`, `implement-spec`, any grilling skill. The Reviewer reports; it doesn't fix.
+
+## Architect
+
+| Use | When |
+| --- | --- |
+| `codebase-design` | Questions about modules, interfaces and how code is split. |
+| `domain-modeling` | To read and challenge the project's terms and decision records. It edits no file. |
+| The `azure-*` skills | Azure questions. |
+| `environments-choose-shape` | Which environments a product needs. |
+| The repo's own skills | Always. They win over the plugins. |
+
+**Never:** `implement`, `tdd`, `to-spec`, `to-tickets`, grilling and review skills, or any skill not listed above. It links `mattpocock-skills` only, not `agent-skills`: it takes no general architecture collection. Its prompt wins over a skill that would run `az` or edit a file.
 
 ## Overlaps between the plugins
 

@@ -7,7 +7,7 @@
 #   ./scripts/render-souls.sh --copy coder  # render, then copy one bot's prompt to the clipboard
 #
 # Placeholders it derives from config.env:
-#   {{GITHUB_IDENTITY}}           which account the Planner and Coder act as
+#   {{GITHUB_IDENTITY}}           which account every bot but the Reviewer acts as
 #   {{GITHUB_REVIEWER_IDENTITY}}  which account the Reviewer acts as
 #   {{BIN_DIR}}                   BIN_DIR, where install.sh puts the scripts (default $HOME/bin)
 #   {{DESIGN_BACKEND_ORDER}}      the Designer's backends in order, from DESIGN_BACKENDS

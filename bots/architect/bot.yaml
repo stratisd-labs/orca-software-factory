@@ -20,6 +20,11 @@ skill_sources:
 # Plugins: the azure and environments plugins of cloud-agent-skills, installed for this bot only by
 # ./scripts/install.sh (Windows: scripts/orca-bot-plugins.ps1) from BOT_PLUGINS in config.env.
 
+# Shared skill repos it may suggest: SHARED_SKILL_REPOS in config.env, rendered into the prompt by
+# render-souls.sh, so paste the prompt again after changing it.
+
+# GitHub account: GITHUB_DEFAULT_ACCOUNT in config.env, like the Planner and Coder. It only reads.
+
 rooms: every "<project> build" room
 
 # Starts work when: you @mention it in a room, or the Planner does after you said yes.

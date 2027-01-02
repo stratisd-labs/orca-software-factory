@@ -1,12 +1,15 @@
 # Orca Software Factory
 
-Four Claude Code bots in [Orca](https://orca.dev) that take a feature from idea to pull request: a **Planner** that grills you and writes the spec, a **Designer** that designs the screens when the spec has UI, a **Coder** that builds it on a branch, and a **Reviewer** that checks the branch before any PR exists.
+Five Claude Code bots in [Orca](https://orca.dev). Four take a feature from idea to pull request: a **Planner** that grills you and writes the spec, a **Designer** that designs the screens when the spec has UI, a **Coder** that builds it on a branch, and a **Reviewer** that checks the branch before any PR exists. The fifth, the [**Architect**](#the-architect), is optional: it advises on architecture and never builds.
 
 This repo is the factory itself: the bots' prompts, their model choices, and the scripts that keep their skills and worktrees ready. You clone it once per machine. Projects the factory works on start from [factory-repo-template](https://github.com/stratisd-labs/factory-repo-template).
 
 ## How it works
 
 ```plaintext
+                  Architect   optional, while planning, and only if you say yes:
+                     ▲ │      it gives options, you choose, it never builds
+                     │ ▼
 You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
                      │
           "Forward to the Designer (UI ticket) or the coder in
@@ -33,7 +36,7 @@ You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
                Coder merges                           you review and merge, bottom first
 ```
 
-1. **Planner** reads the repo's `CLAUDE.md`, `GLOSSARY.md` and ADRs, grills you one question at a time, then publishes a spec and tickets using the repo's issue templates. It labels the spec size (S/M/L) and always asks before handing off, offering the two [PR modes](#pr-modes). A spec with any `frontend: true` ticket goes to the Designer; any other spec goes straight to the Coder.
+1. **Planner** reads the repo's `CLAUDE.md`, `GLOSSARY.md` and ADRs, grills you one question at a time, then publishes a spec and tickets using the repo's issue templates. It labels the spec size (S/M/L) and always asks before handing off, offering the two [PR modes](#pr-modes). A spec with any `frontend: true` ticket goes to the Designer; any other spec goes straight to the Coder. When a spec needs an architecture decision (a new service, database, environment, hosting change or real cost), it first asks whether you want the [Architect](#the-architect)'s advice.
 2. **Designer** (only for a spec with a UI ticket) creates branch `spec-<issue>`, writes or updates `DESIGN.md` and lints it, looks up Modern Web Guidance, and designs the screens with the first backend that is available, in the order of `DESIGN_BACKENDS` (Stitch, a Claude design, or a clickable HTML prototype; see [the design backends](#the-designers-design-backends)). It posts the screenshots and asks "Approve the design, or what should change?". Only after you approve it comments "Designer: design ready at <sha>" and hands to the Coder. It never writes production code.
 3. **Coder** checks nobody else owns the spec (it continues on the Designer's branch when that branch has the "design ready" comment), builds on branch `spec-<issue>`, runs only the tests it affects, looks up Modern Web Guidance before each UI ticket and lists the guide IDs, and hands the branch to the Reviewer. No PR yet.
 4. **Reviewer** checks out the branch, builds it and runs the tests related to the change (the full suite only when shared test setup, build config or dependencies changed), and reviews it against the spec. For UI changes it fails a hand-off that lists no guide IDs, opens each changed screen in Chrome DevTools, compares it with the approved design and `DESIGN.md`, checks the console and performance, and posts screenshots (a Playwright video only when the spec asks). One fix round, then it approves or blocks and tags you.
@@ -44,6 +47,16 @@ Every step leaves a comment on the spec issue, so the issue is the record of whe
 The Reviewer has a second mode: give it any PR link and it reviews someone else's work, shows you the evidence, and submits the review only after you choose approve, request changes or comment.
 
 Why it's built this way, and how it fails, is in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## The Architect
+
+An adviser for architecture questions, from cloud and costs to how the code is split. It never writes production code, opens a PR or changes anything in a cloud.
+
+- **When it joins.** Only when you ask it in a room, or when the Planner asks and you say yes. A spec with no such decision isn't slowed down.
+- **What you get.** It reads the project's `CLAUDE.md`, glossary, decision records, skills and infrastructure code first, and fits its advice to them and to the project's size. You get two or three options with pros and cons, a rough monthly cost, risks, how hard each is to undo, and one recommendation; a small question gets a short answer. Your project's rules win. Anything beyond the question goes in a separate "Could be better" list, and nothing on it starts by itself.
+- **After you choose.** It says whether the choice needs a decision record, a skill, both or nothing, and only proposes the text. Advice for a spec goes back to the Planner, which writes the choice into the spec. Text you approve becomes part of a ticket, so the Coder adds it through the usual review.
+- **Live Azure.** It may read with your own Azure sign-in, only after a check shows that the hook blocking Azure changes is active, and only for a subscription you agree to. Otherwise it works from the code and what you paste. Every change is a plan that you run, and it runs no script or SDK code against Azure.
+- **What holds it to that.** The hook blocks commands that change Azure in the bot's Bash tool, and needs Node.js. It doesn't see the Azure server's tools or inside a script: there the Architect's prompt is the control.
 
 ## PR modes
 
@@ -118,7 +131,7 @@ The Designer's skills are `demolab` and `modern-web-guidance` (Google's plugins)
 
 **If you delete the clone later:** the hourly sync jobs and worktree setup keep working, because they run from `~/bin` and write to `~/orca-skills`, and the pasted prompts live in Orca. Updating and uninstalling need the clone and your `config.env` (`git pull`, `install.sh`, `render-souls.sh`, `install.sh --uninstall`). `config.env` is git-ignored, so deleting the folder deletes it too: keep a copy somewhere first.
 
-Orca bots don't load Claude Code plugins, and they ignore symlinks that point outside a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). The mirror gives them real skill folders they can read. The hourly jobs of the plugins only copy the version that is already installed on your Mac; they never download a new one. Stitch's skills are not a plugin, so their job fetches the newest commit from GitHub every hour. New plugin versions arrive when you re-run `./scripts/install.sh` (see [Updating](#updating)).
+Orca gives a bot its skills from linked projects, not from your Claude Code plugins, and it ignores symlinks that point outside a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). The mirror gives the bots real skill folders they can read. The one exception is the Architect's cloud plugins, which are installed in its own bot folder and load for it alone. The hourly jobs of the plugins only copy the version that is already installed on your Mac; they never download a new one. Stitch's skills are not a plugin, so their job fetches the newest commit from GitHub every hour. New plugin versions arrive when you re-run `./scripts/install.sh` (see [Updating](#updating)).
 
 ### 3. Render the prompts
 
@@ -237,6 +250,14 @@ Stay for the grilling. When the spec is ready the Planner asks whether to forwar
 
 **A spec with a UI ticket.** The Planner forwards it to the Designer instead (`@Designer design spec #42 (size M)`). The Designer shows you the screens and asks "Approve the design, or what should change?". After you approve it comments "Designer: design ready at <sha>" and hands to the Coder, which builds on the Designer's branch. The Reviewer opens the built screens in Chrome and compares them with the design.
 
+**Ask about architecture.**
+
+```plaintext
+@Architect should the export run through a queue?
+```
+
+The Architect answers in the room. Nothing is built until it goes through planning.
+
 **Review someone else's PR.**
 
 ```plaintext
@@ -252,6 +273,7 @@ The Reviewer shows you its findings and asks: approve, request changes, or comme
 ## Safety rules built into the prompts
 
 - The Planner never forwards without asking you.
+- The Planner involves the Architect only after you say yes, and the Architect never builds or changes a cloud.
 - The Coder merges only in independent mode and only through the merge gate. In supervised mode no bot merges.
 - One fix round between Coder and Reviewer. A second failure labels the spec (on a PR, the PR) `blocked` and tags you.
 - The Coder never guesses: if the spec is unclear it comments on the issue and stops.
@@ -268,7 +290,7 @@ orca-software-factory/
 ├── ARCHITECTURE.md              # roles, hand-offs, state on the spec issue, brakes, failure modes
 ├── CHANGELOG.md                 # written by release-please from the conventional commits
 ├── LICENSE
-├── config.example.env           # GitHub accounts, skill sources, MCP servers, design backends
+├── config.example.env           # GitHub accounts, skill sources, MCP servers, bot plugins, shared skill repos, design backends
 ├── bots/
 │   ├── planner/
 │   │   ├── SOUL.md              # prompt, with {{GITHUB_*}} placeholders
