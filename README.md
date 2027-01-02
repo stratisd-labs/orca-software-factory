@@ -26,8 +26,8 @@ You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
                      ┌──────────────────────────────┴───────────┐
                      │ independent                              │ supervised (per slice)
                      ▼                                          ▼
-        Coder opens the PR ──▶ CI, Claude review,     Coder opens the slice's PR on the
-                               Reviewer's review      previous one, builds the next slice
+        Coder opens the PR ──▶ CI, Claude review,     Coder opens the slice's draft PR on
+                               Reviewer's review      the previous one, builds the next
                      │ merge gate passes                        │ last PR open
                      ▼                                          ▼
                Coder merges                           you review and merge, bottom first
@@ -37,7 +37,7 @@ You ──@Planner──▶ Planner ──spec + tickets──▶ GitHub Issues
 2. **Designer** (only for a spec with a UI ticket) creates branch `spec-<issue>`, writes or updates `DESIGN.md` and lints it, looks up Modern Web Guidance, and designs the screens with the first backend that is available, in the order of `DESIGN_BACKENDS` (Stitch, a Claude design, or a clickable HTML prototype; see [the design backends](#the-designers-design-backends)). It posts the screenshots and asks "Approve the design, or what should change?". Only after you approve it comments "Designer: design ready at <sha>" and hands to the Coder. It never writes production code.
 3. **Coder** checks nobody else owns the spec (it continues on the Designer's branch when that branch has the "design ready" comment), builds on branch `spec-<issue>`, runs only the tests it affects, looks up Modern Web Guidance before each UI ticket and lists the guide IDs, and hands the branch to the Reviewer. No PR yet.
 4. **Reviewer** checks out the branch, builds it and runs the tests related to the change (the full suite only when shared test setup, build config or dependencies changed), and reviews it against the spec. For UI changes it fails a hand-off that lists no guide IDs, opens each changed screen in Chrome DevTools, compares it with the approved design and `DESIGN.md`, checks the console and performance, and posts screenshots (a Playwright video only when the spec asks). One fix round, then it approves or blocks and tags you.
-5. On approval the **Coder** opens the PR. What happens next depends on the [PR mode](#pr-modes): in independent mode the Coder merges it once the merge gate passes; in supervised mode you review and merge a stack of small PRs.
+5. On approval the **Coder** opens the PR. What happens next depends on the [PR mode](#pr-modes): in independent mode the Coder merges it once the merge gate passes; in supervised mode you get a stack of small draft PRs, which you mark ready, review and merge.
 
 Every step leaves a comment on the spec issue, so the issue is the record of where a task stands. Bots read it to resume after a crash, and the Coder posts a timing summary from those timestamps when its flow ends: after the merge, at "ready to merge", or after the last slice PR. The repo can also run Claude on its issues and pull requests; see [Claude on GitHub](#claude-on-github-optional).
 
@@ -53,6 +53,7 @@ You choose the mode when you forward a spec. The Planner recommends the project'
 | --- | --- | --- |
 | Pull requests | One per repo | A stack: one per size S sub-ticket (a "slice") |
 | Reviews | Local, then on the PR: the Claude review and the Reviewer's GitHub review | Local, one slice at a time |
+| PR state | Opened ready for review | Opened as a draft, which only you mark ready |
 | Who merges | The Coder, once the merge gate passes | You, bottom first. The bots never merge |
 | Good for | Small, routine specs you don't want to wait on | M and L specs that would make a PR too big to review |
 
@@ -60,7 +61,7 @@ You choose the mode when you forward a spec. The Planner recommends the project'
 
 **Independent: the merge gate.** The Coder opens the PR with the Reviewer's account requested as reviewer, and merges it with its own account only when every check is green, the Reviewer has approved the head commit, and every Claude review comment, nits included, is fixed or answered with its thread resolved. The Claude review may post from the Reviewer's account, so the Reviewer's review starts with `Reviewer verdict for commit <sha>`, only an approval with that line counts as the Reviewer's, and the two reviews are judged separately. In a repo with no Claude review, the other two conditions decide. A request for changes from either review gets one fix round; a second one adds the `blocked` label to the PR, tags you and merges nothing. If the Coder's account can't merge (branch protection, missing rights), it says once that the PR is ready to merge, and stops. It also can't merge where the Coder and the Reviewer act as the same account (`GITHUB_ALT_OWNERS`), because an account can't approve its own PR.
 
-**Supervised: the slice stack.** When you forward, the Planner cuts each ticket into size S sub-tickets, numbered in build order (1/4, 2/4). The Coder builds them in that order, each on branch `spec-<issue>-slice-<k>` on top of the one before. After the Reviewer approves a slice, its PR opens (based on the previous slice's branch, the first on `main`) and the Coder starts the next. Each PR closes its sub-ticket and says its place: "Slice 2 of 4, based on #N". You review and merge from the bottom. After each merge the next PR must target `main`: GitHub moves it only if the merged branch is deleted, so turn on "Automatically delete head branches" in the repo, or tell the Coder (`@Coder merged #N`) and it moves the base. Don't merge a PR that still targets a slice branch.
+**Supervised: the slice stack.** When you forward, the Planner cuts each ticket into size S sub-tickets, numbered in build order (1/4, 2/4). The Coder builds them in that order, each on branch `spec-<issue>-slice-<k>` on top of the one before. After the Reviewer approves a slice, its PR opens as a draft (based on the previous slice's branch, the first on `main`) and the Coder starts the next without waiting. A spec's only slice opens as a draft too. Only you mark a PR ready for review: no bot does, not after a fix or when the PR below it merges, and the Coder requests no review on a draft and tells you its checks haven't run yet. Once you mark it ready, the project's checks start as its workflows say, and the Claude review starts when you request it. If one fails, tell the Coder: it fixes that PR, which stays ready. Each PR closes its sub-ticket and says its place: "Slice 2 of 4, based on #N". You review and merge from the bottom. After each merge the next PR must target `main`: GitHub moves it only if the merged branch is deleted, so turn on "Automatically delete head branches" in the repo, or tell the Coder (`@Coder merged #N`) and it moves the base. Don't merge a PR that still targets a slice branch.
 
 ## Requirements
 
@@ -249,7 +250,7 @@ The Reviewer shows you its findings and asks: approve, request changes, or comme
 ## Safety rules built into the prompts
 
 - The Planner never forwards without asking you.
-- The Coder merges only in independent mode and only through the merge gate. In supervised mode no bot merges.
+- The Coder merges only in independent mode and only through the merge gate. In supervised mode no bot merges, and no bot marks a PR ready for review.
 - One fix round between Coder and Reviewer. A second failure labels the spec (on a PR, the PR) `blocked` and tags you.
 - The Coder never guesses: if the spec is unclear it comments on the issue and stops.
 - The Reviewer never fixes code and never picks a verdict on someone else's PR.
