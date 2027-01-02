@@ -15,7 +15,9 @@
 #   - skills from the git sources in SKILL_GIT_SOURCES (Stitch's) are downloaded or updated and mirrored,
 #   - sync jobs of plugins and git sources no longer in config.env are stopped,
 #   - for the bots that already exist in Orca: the skill folders are added as projects, each bot's model is
-#     set, its MCP servers are registered, and the bots whose rendered prompt changed are named.
+#     set, its MCP servers are registered, and the bots whose rendered prompt changed are named,
+#   - the plugins in BOT_PLUGINS are installed or updated for their one bot's folder only, and a
+#     version older than the line asks for is reported.
 
 set -euo pipefail
 
@@ -69,6 +71,18 @@ read -r -a git_sources <<< "${SKILL_GIT_SOURCES:-}"
 for pair in ${git_sources[@]+"${git_sources[@]}"}; do
   [[ "$pair" == *=https://* && "${pair%%=*}" != "" ]] || die "SKILL_GIT_SOURCES entry '$pair' must be name=https://..."
 done
+
+# Plugins for one bot only: bot|plugin@marketplace|oldest-major-version, one per line.
+bot_plugins=()
+while IFS= read -r line; do
+  [[ -z "${line//[[:space:]]/}" || "$line" == \#* ]] && continue
+  [[ "$line" =~ ^[^|]+\|[^|@]+@[^|@]+\|[0-9]+$ ]] || die "BOT_PLUGINS line '$line' must be bot|plugin@marketplace|oldest-major-version"
+  IFS='|' read -r _ entry _ <<< "$line"
+  for other in "${plugins[@]}"; do
+    [[ "$other" != "$entry" ]] || die "BOT_PLUGINS plugin '$entry' is also in SKILL_PLUGINS, which gives it to every bot. Remove it from one."
+  done
+  bot_plugins+=("$line")
+done <<< "${BOT_PLUGINS:-}"
 
 # GitHub repo of a marketplace that isn't built in, from SKILL_MARKETPLACES. Empty if none.
 marketplace_source() {
@@ -381,6 +395,102 @@ register_mcp_servers() {
     case " $missing_bots " in *" $bot "*) ;; *) missing_bots="$missing_bots $bot" ;; esac
   done
 }
+# ── Plugins for one bot only (BOT_PLUGINS) ───────────────────────────
+# Orca starts a bot's Claude in the bot's own folder, so a plugin installed there with --scope local
+# (which writes that folder's .claude/settings.local.json) loads for that bot and no other: its
+# skills, hooks and MCP servers. The folder is found by the name in its bot.json, which can differ
+# from the folder's name. Nothing of another bot or of your own Claude Code settings is changed.
+bot_folder() {  # bot name -> its folder, or nothing
+  perl -MJSON::PP -e '
+    for my $f (glob "\Q$ENV{HOME}\E/.orca/bots/*/bot.json") {
+      open my $h, "<", $f or next; local $/; my $d = eval { decode_json(<$h>) } or next;
+      if (($d->{name} // "") eq $ARGV[0]) { $f =~ s{/bot\.json$}{}; print $f; last }
+    }' "$1"
+}
+
+# claude_json file expression: prints what the expression finds in a JSON file of ~/.claude, or nothing.
+claude_json() {
+  local file="$HOME/.claude/$1"
+  shift
+  [[ -f "$file" ]] || return 0
+  perl -MJSON::PP -e '
+    my $code = shift; local $/; my $d = eval { decode_json(<STDIN>) } or exit 0;
+    my $v = eval $code; print $v if defined $v;' "$@" < "$file"
+}
+
+# shellcheck disable=SC2016 # the single-quoted arguments are Perl
+# Added to Claude Code (not only declared in your settings) and at the version your settings pin. A
+# plugin can't be installed from a marketplace that was never added, and changing the pin alone
+# doesn't move it: it has to be added again.
+# shellcheck disable=SC2016
+marketplace_current() {
+  local pin
+  [[ -n "$(M="$1" claude_json plugins/known_marketplaces.json '$d->{$ENV{M}} && 1')" ]] || return 1
+  pin="$(M="$1" claude_json settings.json '$d->{extraKnownMarketplaces}{$ENV{M}}{source}{ref}')"
+  [[ -z "$pin" || "$pin" == "$(M="$1" claude_json plugins/known_marketplaces.json '$d->{$ENV{M}}{source}{ref}')" ]]
+}
+
+# What a pinned marketplace is pinned to, or nothing.
+# shellcheck disable=SC2016
+marketplace_pin() {
+  local ref
+  ref="$(M="$1" claude_json settings.json '$d->{extraKnownMarketplaces}{$ENV{M}}{source}{ref}')"
+  [[ -n "$ref" ]] || ref="$(M="$1" claude_json plugins/known_marketplaces.json '$d->{$ENV{M}}{source}{ref}')"
+  printf '%s' "$ref"
+}
+
+pin_note() {  # marketplace -> a sentence about its pin, or nothing
+  local ref
+  ref="$(marketplace_pin "$1")"
+  [[ -z "$ref" ]] || printf ' Your Claude Code pins %s to %s: change that ref under extraKnownMarketplaces in ~/.claude/settings.json (it also applies to your own projects that use this marketplace), then run this again.' "$1" "$ref"
+}
+
+# shellcheck disable=SC2016
+setup_bot_plugins() {
+  local line bot entry min folder marketplace source_repo pin version
+  (( ${#bot_plugins[@]} > 0 )) || return 0
+  echo
+  for line in "${bot_plugins[@]}"; do
+    IFS='|' read -r bot entry min <<< "$line"
+    folder="$(bot_folder "$bot")"
+    if [[ -z "$folder" ]]; then
+      case " $missing_bots " in *" $bot "*) ;; *) missing_bots="$missing_bots $bot" ;; esac
+      continue
+    fi
+    marketplace="${entry#*@}"
+    if [[ "$(E="$entry" claude_json settings.json '$d->{enabledPlugins}{$ENV{E}} ? 1 : undef')" == 1 ]]; then
+      say "warning: $entry is enabled for your user, so every bot loads it. To keep it to $bot: claude plugin disable $entry --scope user"
+    fi
+    if ! marketplace_current "$marketplace"; then
+      source_repo="$(marketplace_source "$marketplace")"
+      if [[ -n "$source_repo" ]]; then
+        # Added at the version your settings pin, if they pin one: a different one would be refused.
+        pin="$(marketplace_pin "$marketplace")"
+        source_repo="$source_repo${pin:+#$pin}"
+        say "adding marketplace $source_repo"
+        claude_plugin marketplace add "$source_repo" </dev/null || say "note: 'claude plugin marketplace add $source_repo' failed; trying the install anyway"
+      fi
+    fi
+    refresh_marketplace "$marketplace"
+    # Installing what is already installed succeeds and changes nothing; only the update moves a version.
+    if ! (cd "$folder" && claude_plugin install "$entry" --scope local </dev/null); then
+      say "warning: could not install $entry for $bot.$(pin_note "$marketplace")"
+      say "  by hand: cd $folder && claude plugin install $entry --scope local"
+      continue
+    fi
+    (cd "$folder" && claude_plugin update "$entry" --scope local </dev/null) \
+      || say "warning: update failed for $entry of $bot. To try by hand: cd $folder && claude plugin update $entry --scope local"
+    version="$(E="$entry" D="$(cd "$folder" && pwd -P)" claude_json plugins/installed_plugins.json \
+      '(map { $_->{version} } grep { $_->{scope} eq "local" && $_->{projectPath} eq $ENV{D} } @{ $d->{plugins}{$ENV{E}} || [] })[0]')"
+    if [[ ! "$version" =~ ^([0-9]+)\. ]]; then
+      say "warning: could not tell which version of $entry $bot has (${version:-none recorded}); it needs $min or newer"
+    elif (( BASH_REMATCH[1] < min )); then
+      say "warning: $bot has $entry $version, older than the version $min it needs.$(pin_note "$marketplace")"
+    else
+      say "$bot has $entry $version (a new chat loads it)"
+    fi
+  done
+}
 # ── Orca setup: projects, models, prompts ────────────────────────────
 # What Orca's command line allows, for the bots that exist in Orca. Bots not created yet are skipped and
 # named. Orca has no command to read a bot's model or to set its prompt, so:
@@ -474,9 +584,10 @@ orca_setup() {
 }
 orca_setup
 register_mcp_servers
+setup_bot_plugins
 if [[ -n "$missing_bots" ]]; then
   missing_bots="${missing_bots# }"
-  say "bots not created in Orca yet: ${missing_bots// /, }. Create them, then run ./scripts/install.sh again to set their model, compare their prompt and register their MCP servers."
+  say "bots not created in Orca yet: ${missing_bots// /, }. Create them, then run ./scripts/install.sh again to set their model, compare their prompt, register their MCP servers and install their plugins."
 fi
 
 # ── Next steps ───────────────────────────────────────────────────────

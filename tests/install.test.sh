@@ -55,6 +55,23 @@ if [ "$1 $2" = "plugin marketplace" ]; then
   [ -n "$STUB_FAIL_MARKETPLACE" ] && exit 1
   exit 0
 fi
+case "$*" in
+  "plugin install "*" --scope local"|"plugin update "*" --scope local")
+    echo "cwd $(pwd -P) $*" >> "$STUB_ENV_LOG"
+    [ "$2" = install ] && [ "$3" = "$STUB_FAIL_INSTALL" ] && exit 1
+    [ "$2" = update ] && [ "$3" = "$STUB_FAIL_UPDATE" ] && exit 1
+    v=""; for pair in $STUB_LOCAL_VERSIONS; do [ "${pair%%=*}" = "${3%@*}" ] && v="${pair#*=}"; done
+    mkdir -p .claude "$HOME/.claude/plugins"
+    ID="$3" V="$v" DIR="$(pwd -P)" perl -MJSON::PP -e '
+      my $f = "$ENV{HOME}/.claude/plugins/installed_plugins.json"; my $d = { version => 2, plugins => {} };
+      if (open my $h, "<", $f) { local $/; $d = decode_json(<$h>) }
+      my $l = $d->{plugins}{$ENV{ID}} ||= [];
+      my ($e) = grep { $_->{scope} eq "local" && $_->{projectPath} eq $ENV{DIR} } @$l;
+      push @$l, $e = { scope => "local", projectPath => $ENV{DIR} } unless $e;
+      $e->{version} = $ENV{V} || "3.0.0";
+      open my $o, ">", $f or die; print $o encode_json($d)'
+    exit 0 ;;
+esac
 if [ "$1 $2" = "plugin update" ]; then
   if [ -t 0 ]; then echo "stdin=tty" >> "$STUB_ENV_LOG"; else echo "stdin=notty" >> "$STUB_ENV_LOG"; fi
   [ "$3" = "$STUB_FAIL_UPDATE" ] && exit 1
@@ -161,7 +178,7 @@ run_install() {
   OUT="$(env -u CLAUDE_CONFIG_DIR ${CCD:+CLAUDE_CONFIG_DIR="$CCD"} \
     HOME="$T/home" PATH="$T/stub:${TEST_PATH:-$PATH}" STUB_LOG="$T/calls" STUB_ENV_LOG="$T/env" \
     STUB_FAIL_INSTALL="${STUB_FAIL_INSTALL:-}" STUB_FAIL_MARKETPLACE="${STUB_FAIL_MARKETPLACE:-}" \
-    STUB_FAIL_UPDATE="${STUB_FAIL_UPDATE:-}" STUB_NEW_VERSION="${STUB_NEW_VERSION:-}" \
+    STUB_FAIL_UPDATE="${STUB_FAIL_UPDATE:-}" STUB_NEW_VERSION="${STUB_NEW_VERSION:-}" STUB_LOCAL_VERSIONS="${STUB_LOCAL_VERSIONS:-azure=3.0.0 environments=1.0.0}" \
     ORCA_CLI_COMMAND="${TEST_ORCA:-$T/stub/orca}" STUB_ORCA_LOG="$T/orca-calls" STUB_ORCA_STATE="$T/orca-state" \
     STUB_BOTS="${STUB_BOTS-Planner Coder Reviewer Designer}" STUB_FAIL_ORCA_ADD="${STUB_FAIL_ORCA_ADD:-}" STUB_ORCA_DOWN="${STUB_ORCA_DOWN:-}" STUB_FAIL_REPO_ADD="${STUB_FAIL_REPO_ADD:-}" STUB_FAIL_BOT_SET="${STUB_FAIL_BOT_SET:-}" \
     STUB_FAIL_CLONE="${STUB_FAIL_CLONE:-}" STUB_FAIL_FETCH="${STUB_FAIL_FETCH:-}" \
@@ -550,7 +567,7 @@ cache_all
 STUB_BOTS="Planner Coder" run_install
 expect "skips a bot that does not exist and registers nothing" "orca: $(orca_calls)" orca_lacks "tools add"
 expect "says which bots to create and to run install.sh again" "out: $OUT" \
-  out_has "bots not created in Orca yet: Designer, Reviewer. Create them, then run ./scripts/install.sh again"
+  out_has "bots not created in Orca yet: Designer, Reviewer, Architect. Create them, then run ./scripts/install.sh again"
 expect "still succeeds" "exit $RC: $OUT" rc_is_zero
 rm -rf "$T"
 
@@ -695,6 +712,129 @@ rm -rf "$T"
 # 17. The tests above never reach the real Orca.
 expect "the example config lists the Reviewer's and the Designer's servers" "config" \
   grep -q '^Reviewer|chrome-devtools|npx -y chrome-devtools-mcp@latest$' "$repo/config.example.env"
+
+# 20. Plugins for one bot only (BOT_PLUGINS): the Architect gets the cloud plugins in its own folder.
+me="${USER:-$(id -un)}"
+bot_home() {  # bot_home <folder> <name>: a bot's folder as Orca keeps it
+  mkdir -p "$T/home/.orca/bots/$1"; printf '{"name":"%s"}\n' "$2" > "$T/home/.orca/bots/$1/bot.json"
+}
+arch_dir() { (cd "$T/home/.orca/bots/$1" && pwd -P); }
+ran_in() { grep -qxF -- "cwd $1 $2" "$T/env"; }
+snapshot() { (cd "$T/home/.orca/bots" && find planner coder -type f -exec cksum {} + | sort); }
+
+new_sandbox
+cache_all
+bot_home planner Planner; bot_home coder Coder
+run_install
+expect "with no Architect yet, nothing is installed for it" "calls: $(calls)" call_lacks '--scope local'
+expect "and its marketplace is not added" "calls: $(calls)" call_lacks 'cloud-agent-skills'
+expect "and the skip is named with the other missing bots" "out: $OUT" out_has "bots not created in Orca yet: Architect."
+expect "and it still succeeds" "exit $RC: $OUT" rc_is_zero
+rm -rf "$T"
+
+new_sandbox
+cache_all
+bot_home planner Planner; bot_home coder Coder; bot_home some-folder Architect
+before="$(snapshot)"
+user_settings='{"enabledPlugins":{"demolab@demolab":true}}'
+mkdir -p "$T/home/.claude"; echo "$user_settings" > "$T/home/.claude/settings.json"
+run_install
+dir="$(arch_dir some-folder)"
+expect "adds the cloud marketplace" "calls: $(calls)" call_has 'claude plugin marketplace add stratisd-labs/cloud-agent-skills'
+for p in azure environments; do
+  expect "installs $p in the Architect's folder, found by its name, for that folder only" "env: $(env_calls)" \
+    ran_in "$dir" "plugin install $p@cloud-agent-skills --scope local"
+  expect "updates $p there" "env: $(env_calls)" ran_in "$dir" "plugin update $p@cloud-agent-skills --scope local"
+  expect "never installs $p for the user" "calls: $(calls)" call_lacks "plugin install $p@cloud-agent-skills --scope user"
+done
+expect "reports what the Architect has" "out: $OUT" out_has "Architect has azure@cloud-agent-skills 3.0.0"
+expect "no old version warning for a current one" "out: $OUT" not_out_has "older than"
+expect "the other bots' folders are unchanged" "diff" test "$(snapshot)" = "$before"
+expect "the user settings are unchanged" "settings" test "$(cat "$T/home/.claude/settings.json")" = "$user_settings"
+expect "no skill mirror or sync job for the cloud plugins" "home" not_exists "$T/home/orca-skills/azure"
+expect "and no sync job" "home" not_exists "$T/home/Library/LaunchAgents/com.$me.orca-skill-sync.azure.plist"
+run_install
+expect "a second run succeeds" "exit $RC: $OUT" rc_is_zero
+expect "a second run records each plugin once" "json" \
+  test "$(grep -o '"projectPath"' "$T/home/.claude/plugins/installed_plugins.json" | wc -l | tr -d ' ')" = 2
+expect "and leaves the other bots unchanged" "diff" test "$(snapshot)" = "$before"
+rm -rf "$T"
+
+# 21. An old pinned version is noticed and reported, and nothing of the owner's is changed.
+new_sandbox
+cache_all
+bot_home architect Architect
+mkdir -p "$T/home/.claude"
+pinned='{"extraKnownMarketplaces":{"cloud-agent-skills":{"source":{"source":"github","repo":"stratisd-labs/cloud-agent-skills","ref":"azure--v2.0.0"}}}}'
+echo "$pinned" > "$T/home/.claude/settings.json"
+STUB_LOCAL_VERSIONS="azure=2.0.0" STUB_FAIL_INSTALL="environments@cloud-agent-skills" run_install
+expect "warns that azure is older than it needs" "out: $OUT" \
+  out_has "warning: Architect has azure@cloud-agent-skills 2.0.0, older than the version 3 it needs"
+expect "names the pin that holds it back" "out: $OUT" out_has "pins cloud-agent-skills to azure--v2.0.0"
+expect "reports the plugin the pinned marketplace doesn't have" "out: $OUT" \
+  out_has "warning: could not install environments@cloud-agent-skills for Architect"
+expect "an old pin is a warning, not a stop" "exit $RC: $OUT" rc_is_zero
+expect "the owner's pin is not changed" "settings" test "$(cat "$T/home/.claude/settings.json")" = "$pinned"
+expect "adds a marketplace that is only declared, at its pinned version" "calls: $(calls)" \
+  call_has 'claude plugin marketplace add stratisd-labs/cloud-agent-skills#azure--v2.0.0'
+rm -rf "$T"
+
+new_sandbox
+cache_all
+bot_home architect Architect
+mkdir -p "$T/home/.claude/plugins"; echo '{"cloud-agent-skills":{"source":{"source":"github","repo":"stratisd-labs/cloud-agent-skills"}}}' > "$T/home/.claude/plugins/known_marketplaces.json"
+run_install
+expect "does not add a marketplace that is already added" "calls: $(calls)" call_lacks 'marketplace add stratisd-labs'
+# You change the pin in your settings: the marketplace is added again at it (changing the setting alone does nothing).
+echo '{"extraKnownMarketplaces":{"cloud-agent-skills":{"source":{"source":"github","repo":"stratisd-labs/cloud-agent-skills","ref":"azure--v3.0.0"}}}}' > "$T/home/.claude/settings.json"
+run_install
+expect "adds the marketplace again when your pin changed" "calls: $(calls)" \
+  call_has 'claude plugin marketplace add stratisd-labs/cloud-agent-skills#azure--v3.0.0'
+rm -rf "$T"
+
+new_sandbox
+cache_all
+bot_home architect Architect
+STUB_FAIL_UPDATE="azure@cloud-agent-skills" STUB_LOCAL_VERSIONS="azure=2.0.0 environments=1.0.0" run_install
+expect "a failed update warns and still checks the version" "out: $OUT" out_has "older than the version 3 it needs"
+expect "and says the update failed" "out: $OUT" out_has "warning: update failed for azure@cloud-agent-skills"
+rm -rf "$T"
+
+# 22. A cloud plugin enabled for the user would reach every bot: say so, change nothing.
+new_sandbox
+cache_all
+bot_home architect Architect
+mkdir -p "$T/home/.claude"; echo '{"enabledPlugins":{"azure@cloud-agent-skills":true}}' > "$T/home/.claude/settings.json"
+run_install
+expect "warns that the other bots load it too" "out: $OUT" \
+  out_has "warning: azure@cloud-agent-skills is enabled for your user, so every bot loads it"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+sed -i.bak 's/^SKILL_PLUGINS="/SKILL_PLUGINS="azure@cloud-agent-skills /' "$T/repo/config.env"
+run_install
+expect "refuses a bot-only plugin that is also in SKILL_PLUGINS" "exit $RC: $OUT" rc_not_zero
+expect "and says why" "out: $OUT" out_has "is also in SKILL_PLUGINS"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+bot_home architect Architect
+printf 'BOT_PLUGINS="Architect|azure@cloud-agent-skills"\n' >> "$T/repo/config.env"
+run_install
+expect "refuses a BOT_PLUGINS line of the wrong shape" "exit $RC: $OUT" rc_not_zero
+expect "says the shape" "out: $OUT" out_has "must be bot|plugin@marketplace|oldest-major-version"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+bot_home architect Architect
+perl -0pi -e 's/^BOT_PLUGINS=".*?\n"\n//ms' "$T/repo/config.env"
+run_install
+expect "a config.env from before BOT_PLUGINS installs no bot plugin" "calls: $(calls)" call_lacks '--scope local'
+expect "and succeeds" "exit $RC: $OUT" rc_is_zero
+rm -rf "$T"
 
 # 18. The Designer's backend order (DESIGN_BACKENDS) reaches its prompt.
 render_with() {  # render_with <DESIGN_BACKENDS value, or "unset"> -> OUT, RC
