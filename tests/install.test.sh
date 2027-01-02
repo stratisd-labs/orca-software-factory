@@ -948,7 +948,7 @@ starts nothing from that list|Nothing on that list starts by itself
 never designs around a rule|never design around it
 never builds or changes a cloud|never write production code, open a PR or change anything in a cloud
 says what it could not check|What I couldn't check
-does not use live Azure|Don't use live Azure
+runs nothing that contacts Azure by default|run no command that contacts Azure
 WORDS
 rm -rf "$T"
 
@@ -1008,6 +1008,51 @@ STUB_BOTS="Architect" run_install --prompts-pasted
 printf 'SHARED_SKILL_REPOS="acme/rules|how every service logs"\n' >> "$T/repo/config.env"
 STUB_BOTS="Architect" run_install
 expect "adding a shared repo only needs the prompt pasted again" "out: $OUT" out_has "Architect's prompt changed"
+rm -rf "$T"
+
+# 24. Live Azure, only while the hook is active (spec #81, stories 14 to 16).
+new_sandbox
+cache_all
+run_install
+checker="$T/home/bin/check-bot-cloud.sh"
+expect "the hook check is installed with the other scripts" "out: $OUT" test -x "$checker"
+steps_out="$("$checker" steps 2>&1)"
+expect "the installed check names itself in its verify step" "steps: $steps_out" grep -qF "bash \"$checker\" verify" <<< "$steps_out"
+rm -rf "$T"
+
+new_sandbox
+render_with unset
+expect "the Architect runs the installed check, starting with steps" "out: $OUT" arch_has "bash \"$HOME/bin/check-bot-cloud.sh\" steps"
+while IFS='|' read -r what words; do
+  expect "the Architect prompt $what" "out/architect/SOUL.md lacks: $words" arch_has "$words"
+done <<'WORDS'
+starts the check with steps every time|Every time, start with the steps command
+never verifies alone|Never run verify alone
+touches no Azure unless the check passes|Only RESULT: PASS lets you go on
+says the hook needs Node.js|without Node.js it blocks nothing
+asks before a subscription|Ask before you look at a subscription
+only reads|Only read
+keeps az in the Bash tool, which the hook watches|the hook watches only the Bash tool
+runs no script or SDK code|Never run a script or SDK code against Azure
+plans every change|Every change is a plan that the owner runs
+does not get around a denial|never rephrase it, wrap it or reach it another way
+counts a pasted bill as actual|actual cost, not an estimate
+names the approved subscription in every call|az command and every Azure server tool call names the subscription the owner approved
+never relies on the default subscription|never rely on the default one
+makes no call that can't name it|If a call can't name the subscription, don't make it
+reads no secret by command or tool|no command or Azure tool that returns a secret
+counts app settings and connection strings as secrets|connection strings, app settings
+asks which subscription when unsure|If you don't know which one, ask the owner
+exempts the check's own calls|The calls the check in step 1 prints are the exception
+never uses terraform or azd against Azure|never terraform, azd, Bicep or Azure PowerShell
+checks again in a new session|also when the owner's yes arrives in a new session
+WORDS
+sed -i.bak 's#^BIN_DIR=.*#BIN_DIR="/opt/my tools"#' "$T/repo/config.env"
+render_with unset
+expect "the check's folder follows BIN_DIR" "out: $OUT" arch_has 'bash "/opt/my tools/check-bot-cloud.sh" steps'
+sed -i.bak '/^BIN_DIR=/d' "$T/repo/config.env"
+render_with unset
+expect "a config.env without BIN_DIR gets the default folder" "out: $OUT" arch_has "bash \"$HOME/bin/check-bot-cloud.sh\" steps"
 rm -rf "$T"
 
 echo

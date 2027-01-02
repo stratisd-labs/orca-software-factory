@@ -173,7 +173,7 @@ fi
 
 # ── Scripts ──────────────────────────────────────────────────────────
 mkdir -p "$BIN_DIR"
-for script in orca-skill-sync.sh orca-worktree-setup.sh; do
+for script in orca-skill-sync.sh orca-worktree-setup.sh check-bot-cloud.sh; do
   install -m 755 "$root/scripts/$script" "$BIN_DIR/$script"
 done
 say "scripts installed in $BIN_DIR"

@@ -124,6 +124,10 @@ new byid; good
 mkdir -p "$tmp/claude/projects/p"; cp "$t" "$tmp/claude/projects/p/abc.jsonl"
 if out="$(CLAUDE_CONFIG_DIR="$tmp/claude" CLAUDE_CODE_SESSION_ID=abc bash "$check" verify 2>&1)"; then ok "finds the current session's transcript"; else bad "finds the current session's transcript"; fi
 
+new installed; : > "$t"
+call Bash 'bash "/Users/some one/bin/check-bot-cloud.sh" steps' 0 "Make these four tool calls"; good
+expect_pass "a steps call to the installed copy counts"
+
 out="$(bash "$check" steps 2>&1)"
 if grep -qF "$probe" <<< "$out" && grep -qF "$read_cmd" <<< "$out" && grep -q 'verify' <<< "$out"; then ok "steps names the probe, the read command and the verify step"; else bad "steps"; fi
 

@@ -9,6 +9,7 @@
 # Placeholders it derives from config.env:
 #   {{GITHUB_IDENTITY}}           which account the Planner and Coder act as
 #   {{GITHUB_REVIEWER_IDENTITY}}  which account the Reviewer acts as
+#   {{BIN_DIR}}                   BIN_DIR, where install.sh puts the scripts (default $HOME/bin)
 #   {{DESIGN_BACKEND_ORDER}}      the Designer's backends in order, from DESIGN_BACKENDS
 #   {{SHARED_SKILL_REPO_LIST}}    the Architect's shared skill repos, from SHARED_SKILL_REPOS
 # Any other {{NAME}} is filled from a config.env variable of the same name.
@@ -26,7 +27,7 @@ copy_bot=""
 case "${1:-}" in
   "") ;;
   --copy) copy_bot="${2:?usage: render-souls.sh --copy <bot>}" ;;
-  -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) die "unknown option '$1' (try --help)" ;;
 esac
 
@@ -83,6 +84,8 @@ identity() {
 GITHUB_IDENTITY="$(identity "$GITHUB_DEFAULT_ACCOUNT")"
 GITHUB_REVIEWER_IDENTITY="$(identity "$GITHUB_REVIEWER_ACCOUNT")"
 export GITHUB_IDENTITY GITHUB_REVIEWER_IDENTITY
+
+export BIN_DIR="${BIN_DIR:-$HOME/bin}"  # the same default as install.sh
 
 # ── Design backends (the Designer's order) ───────────────────────────
 # DESIGN_BACKENDS is optional: a config.env from before it existed gets the default.

@@ -71,7 +71,10 @@ Get-ChildItem $HOME\.claude\plugins\cache
 New-Item -ItemType Directory -Force $HOME\bin | Out-Null
 Copy-Item $HOME\orca-software-factory\scripts\orca-skill-sync.ps1 $HOME\bin\
 Copy-Item $HOME\orca-software-factory\scripts\orca-worktree-setup.ps1 $HOME\bin\
+Copy-Item $HOME\orca-software-factory\scripts\check-bot-cloud.sh $HOME\bin\
 ```
+
+`check-bot-cloud.sh` is the one bash script here: the Architect runs it in Git Bash before it reads Azure. If it can't run, the Architect doesn't touch Azure.
 
 Projects and Task Scheduler call the scripts from `%USERPROFILE%\bin` (`C:\Users\<you>\bin`), so they keep working if you later delete the clone.
 
@@ -145,7 +148,7 @@ Get-ScheduledTaskInfo -TaskName 'orca-skill-sync mattpocock-skills' | Format-Lis
 On macOS, `render-souls.sh` fills the placeholders in each bot's prompt from `config.env`. On Windows you do it yourself, in a copy of each prompt:
 
 1. In File Explorer, open `%USERPROFILE%\orca-software-factory\bots\<bot>\SOUL.md` for `planner`, `designer`, `coder`, `reviewer` and `architect`.
-2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. The Planner's and the Reviewer's have one placeholder, the Coder's, the Designer's and the Architect's have two (`{{GITHUB_IDENTITY}}` in the Planner's, Designer's, Coder's and Architect's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's and the Coder's, `{{DESIGN_BACKEND_ORDER}}` in the Designer's, and `{{SHARED_SKILL_REPO_LIST}}` in the Architect's).
+2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. The Planner's and the Reviewer's have one placeholder, the Coder's and the Designer's have two, and the Architect's has three (`{{GITHUB_IDENTITY}}` in the Planner's, Designer's, Coder's and Architect's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's and the Coder's, `{{DESIGN_BACKEND_ORDER}}` in the Designer's, and `{{SHARED_SKILL_REPO_LIST}}` and `{{BIN_DIR}}` in the Architect's).
 3. Save each under a new name, not over the original, so a later `git pull` still works: for example `SOUL.rendered.md` in the same folder, or in a folder of your own.
 
 `DEFAULT` is `GITHUB_DEFAULT_ACCOUNT`, `REVIEWER` is `GITHUB_REVIEWER_ACCOUNT`, `ALT` is `GITHUB_ALT_ACCOUNT` and `OWNER` is `GITHUB_ALT_OWNERS` (several owners are joined as in the last row).
@@ -169,6 +172,8 @@ The Architect's second placeholder, `{{SHARED_SKILL_REPO_LIST}}`, is the list of
 ```text
 - stratisd-labs/cloud-agent-skills: cloud rules that hold for any project: Azure and environments
 ```
+
+The Architect's third placeholder, `{{BIN_DIR}}`, is the bin folder from step 3. Write it with forward slashes, as Git Bash reads it: `C:/Users/<you>/bin`.
 
 Leave no `{{...}}` behind. Search each file for `{{` before you save.
 
@@ -260,6 +265,7 @@ cd $HOME\orca-software-factory
 git pull
 Copy-Item scripts\orca-skill-sync.ps1 $HOME\bin\ -Force
 Copy-Item scripts\orca-worktree-setup.ps1 $HOME\bin\ -Force
+Copy-Item scripts\check-bot-cloud.sh $HOME\bin\ -Force
 ```
 
 Re-set a bot's model with `orca bot set --bot <name> --model <model id>` (the ids are in `bots\<bot>\bot.yaml` as `model_id`; the table is in [Models](models.md)). Then redo step 6 for any prompt that changed, and paste it into that bot. (Windows has no `install.sh`, so nothing names changed prompts or remembers what you pasted: the release notes in `CHANGELOG.md` list prompt changes by the bot's name, as in `fix(coder): ...` (always a `feat` or a `fix`), and `git log -- bots/<bot>/SOUL.md` shows them too.) The scheduled tasks pick up the new script file by themselves.
@@ -299,7 +305,7 @@ Unregister-ScheduledTask -TaskName 'orca-skill-sync agent-skills' -Confirm:$fals
 Unregister-ScheduledTask -TaskName 'orca-skill-sync demolab' -Confirm:$false
 Unregister-ScheduledTask -TaskName 'orca-skill-sync modern-web-guidance' -Confirm:$false
 Unregister-ScheduledTask -TaskName 'orca-skill-sync stitch-skills' -Confirm:$false
-Remove-Item $HOME\bin\orca-skill-sync.ps1, $HOME\bin\orca-worktree-setup.ps1
+Remove-Item $HOME\bin\orca-skill-sync.ps1, $HOME\bin\orca-worktree-setup.ps1, $HOME\bin\check-bot-cloud.sh
 ```
 
 The plugins of `BOT_PLUGINS` stay installed for their bot. To remove one, in that bot's folder (`%USERPROFILE%\.orca\bots\<folder>`): `claude plugin uninstall azure@cloud-agent-skills --scope local`.

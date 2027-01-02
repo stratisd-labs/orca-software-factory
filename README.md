@@ -96,7 +96,7 @@ Edit `config.env`: the GitHub accounts each bot acts as and when to use each one
 
 This:
 
-- copies the scripts to `~/bin`
+- copies the scripts to `~/bin`, including `check-bot-cloud.sh`, which the Architect runs to confirm the Azure hook is active before it reads Azure
 - stops if Claude Code isn't installed, before changing anything
 - installs any skill plugin that is missing, at user scope (it adds each marketplace that isn't built in first, from `SKILL_MARKETPLACES` in `config.env`). The plugins stay enabled; plugins already installed are updated
 - downloads the skills in `SKILL_GIT_SOURCES` (Stitch's design skills, which are not a Claude Code plugin) with a shallow `git` clone in `~/.cache/orca-skill-sync`, and updates it on every run
@@ -358,7 +358,7 @@ In this order, so Orca never points at a folder that is gone:
 
 1. In Orca, unlink the skill projects from each bot, then remove all five projects from Orca: `mattpocock-skills`, `agent-skills`, `demolab`, `modern-web-guidance` and `stitch-skills`. Also remove the MCP servers `install.sh` registered: `orca bot tools rm chrome-devtools --bot Reviewer` and, if you set a Stitch key, `orca bot tools rm stitch --bot Designer`.
 2. Stop the hourly jobs: `./scripts/install.sh --uninstall`. This stops the jobs only (one per plugin and one for Stitch's skills); the scripts stay in `~/bin`.
-3. If you want them gone, delete `~/bin/orca-skill-sync.sh` and `~/bin/orca-worktree-setup.sh`, and clear each repo's Setup Script in Orca.
+3. If you want them gone, delete `~/bin/orca-skill-sync.sh`, `~/bin/orca-worktree-setup.sh` and `~/bin/check-bot-cloud.sh`, and clear each repo's Setup Script in Orca.
 4. Delete `~/orca-skills` if you no longer want the mirrored skills, and `~/.cache/orca-skill-sync` (the download of Stitch's skills).
 
 The four plugins themselves stay installed in Claude Code until you run `claude plugin uninstall <plugin> --scope user` for each.
