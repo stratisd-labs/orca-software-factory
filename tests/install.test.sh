@@ -1037,6 +1037,15 @@ runs no script or SDK code|Never run a script or SDK code against Azure
 plans every change|Every change is a plan that the owner runs
 does not get around a denial|never rephrase it, wrap it or reach it another way
 counts a pasted bill as actual|actual cost, not an estimate
+names the approved subscription in every call|az command and every Azure server tool call names the subscription the owner approved
+never relies on the default subscription|never rely on the default one
+makes no call that can't name it|If a call can't name the subscription, don't make it
+reads no secret by command or tool|no command or Azure tool that returns a secret
+counts app settings and connection strings as secrets|connection strings, app settings
+asks which subscription when unsure|If you don't know which one, ask the owner
+exempts the check's own calls|The calls the check in step 1 prints are the exception
+never uses terraform or azd against Azure|never terraform, azd, Bicep or Azure PowerShell
+checks again in a new session|also when the owner's yes arrives in a new session
 WORDS
 sed -i.bak 's#^BIN_DIR=.*#BIN_DIR="/opt/my tools"#' "$T/repo/config.env"
 render_with unset

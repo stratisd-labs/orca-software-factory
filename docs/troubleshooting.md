@@ -192,7 +192,7 @@ Each bot's `MEMORY.md` is shared across rooms. Start every request with `[projec
 ## The cloud plugin in a bot
 
 **Is the Azure hook active, and do the plugin's servers answer?**
-In the bot's chat, ask it to run `bash <this repo>/scripts/check-bot-cloud.sh steps` and follow what it prints. It ends with `RESULT: PASS` or `RESULT: FAIL`, read from the session's own transcript. The command that the hook must deny names an `az` that doesn't exist, so it changes nothing even with no hook. A plugin loads when a session starts: after installing or updating it, start a new chat. macOS only so far.
+In the bot's chat, ask it to run `bash ~/bin/check-bot-cloud.sh steps` and follow what it prints (`install.sh` puts it in your bin folder; on Windows, copy it there as in the [Windows guide](windows-setup.md#3-put-the-scripts-in-your-bin-folder) and run it in Git Bash). It ends with `RESULT: PASS` or `RESULT: FAIL`, read from the session's own transcript. The command that the hook must deny names an `az` that doesn't exist, so it changes nothing even with no hook. A plugin loads when a session starts: after installing or updating it, start a new chat. It has been tried on macOS only.
 
 ## Worktrees
 
