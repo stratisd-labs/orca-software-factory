@@ -1073,6 +1073,16 @@ makes an approved record or skill part of a ticket|part of a ticket, so the Code
 keeps details out of a shared repo's ticket|no client or project details and no link back
 plans what the Architect hands over later|plan it as any other new request
 WORDS
+while IFS='|' read -r what words; do
+  expect "the Architect prompt $what" "out/architect/SOUL.md lacks: $words" arch_has "$words"
+done <<'WORDS'
+hands back to the Planner|one "@Planner" post
+hands back only after the owner chose|once the owner has chosen
+gives the choice and why|the choice and why
+hands over the approved text|the approved text with the file and repo it goes in
+sends a picked idea to the Planner|picks an idea from Could be better
+leaves the list alone until then|until the owner picks it
+WORDS
 rm -rf "$T"
 
 echo

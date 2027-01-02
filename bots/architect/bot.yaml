@@ -23,4 +23,5 @@ skill_sources:
 rooms: every "<project> build" room
 
 # Starts work when: you @mention it in a room, or the Planner does after you said yes.
-# Hands off to: you. It advises; it never builds.
+# Hands off to: Planner, after you choose (when the Planner asked, or there is something to build).
+# It advises; it never builds.
