@@ -27,7 +27,7 @@ This is not yet an autonomous factory: you start every task and decide every han
 | --- | --- | --- | --- | --- |
 | Planner | Opus 5.6 | Your request in the room | Spec + tickets on GitHub, using the repo's issue templates | During grilling, and before every hand-off |
 | Designer | Opus 5.6 | A spec with a UI ticket | `DESIGN.md`, a design folder (Stitch screens, a Claude design link or an HTML prototype, in the order of `DESIGN_BACKENDS`) and screenshots on branch `spec-<N>`, after you approve | Always: you approve every design |
-| Coder | Sonnet 5.6 | A spec issue and its size | Branch `spec-<N>`, then a PR after approval (independent: it merges it; supervised: a stack of slice PRs) | Only when the spec is unclear or a branch already exists |
+| Coder | Sonnet 5.6 | A spec issue and its size | Branch `spec-<N>`, then a PR after approval (independent: it merges it; supervised: a stack of draft slice PRs) | Only when the spec is unclear or a branch already exists |
 | Reviewer | Opus 5.6 | Mode 1: a branch or slice from the Coder. PR review (independent): the Coder's PR. Mode 2: any PR link | Mode 1: verdict in the room and on the spec. PR review and mode 2: a GitHub review | Mode 2: for your verdict |
 
 Model choices: the Planner, Designer and Reviewer spend few tokens where a mistake is expensive, so they get the stronger model. The Coder spends most of the tokens, so it runs on Sonnet; a task that fails twice on something genuinely hard can be rerun on Opus. The Reviewer must be at least as strong as the Coder, or it can't catch what the Coder missed. See [docs/models.md](docs/models.md).
@@ -80,8 +80,9 @@ Model choices: the Planner, Designer and Reviewer spend few tokens where a mista
         └─ supervised, once per slice k of N ───────────────────────
              Coder builds spec-<N>-slice-<k> on the previous slice's branch
              Reviewer reviews the slice (one fix round per slice)
-             Coder opens its PR on the previous slice's branch (first: main),
+             Coder opens its draft PR on the previous slice's branch (first: main),
              then starts slice k+1; after the last PR it posts "Timing:" and stops
+             you mark each draft ready when you get to it
              you review and merge, bottom first; the next PR moves onto main
 ```
 
@@ -124,7 +125,7 @@ The mode is per spec, chosen when you forward it and recorded in the forward com
 
 **Independent.** The merge gate is strict, and judged on the head commit: every check green, an approval from the Reviewer, and every Claude review comment, nits included, fixed or answered with its thread resolved. The Claude review can post from the Reviewer's account, so the Reviewer's approval counts only when it starts with `Reviewer verdict for commit <sha>`, and each review is judged by its own latest verdict. A repo with no Claude review is gated on the other two. The Coder ends its turn after handing the PR to the Reviewer and goes on when the verdict comes back. The Coder pushes at most one nit round before any request for changes and one fix round after it, so the review loop ends. It merges with the repo's normal merge method, never with `--admin`.
 
-**Supervised.** The Planner slices, because it runs on the stronger model; the Coder never re-slices or reorders, and goes back to the Planner when a slice can't be built. The stack is plain PRs: slice `k` lives on `spec-<N>-slice-<k>` and its PR is based on slice `k-1`'s branch. GitHub retargets a PR to `main` only when the merged branch is deleted, so the Coder checks after each merge and changes the base itself. Nothing is ever merged into a branch whose PR is already merged. A fix for an earlier slice goes into a later one, unless you ask for it on the open PR.
+**Supervised.** The Planner slices, because it runs on the stronger model; the Coder never re-slices or reorders, and goes back to the Planner when a slice can't be built. The stack is plain PRs: slice `k` lives on `spec-<N>-slice-<k>` and its PR is based on slice `k-1`'s branch. Every one opens as a draft, even a spec's only slice, and only you mark it ready: drafts show which PRs you haven't started on. The Coder requests no review on a draft, says its checks haven't run, and builds the next slice meanwhile. A draft that moves onto `main` stays a draft, and a fix on a ready PR leaves it ready. GitHub retargets a PR to `main` only when the merged branch is deleted, so the Coder checks after each merge and changes the base itself. Nothing is ever merged into a branch whose PR is already merged. A fix for an earlier slice goes into a later one, unless you ask for it on the open PR.
 
 ## Brakes
 
@@ -133,7 +134,7 @@ The mode is per spec, chosen when you forward it and recorded in the forward com
 | Automated checks | The Coder's affected tests, lint and typecheck; the Reviewer's full local run; CI on the PR |
 | Automated review | A separate Reviewer with a fresh context, checking standards and the spec; in independent mode also the Claude review on the PR |
 | Merge gate | Independent mode only: green checks, the Reviewer's approval, every Claude thread resolved |
-| Human gates | You answer the grilling, decide each forward, give every mode 2 verdict, unblock `blocked` specs and, in supervised mode, merge every PR |
+| Human gates | You answer the grilling, decide each forward, give every mode 2 verdict, unblock `blocked` specs and, in supervised mode, mark every PR ready and merge it |
 | Loop cap | One fix round (per slice, and per PR in independent mode), then `blocked` |
 
 Review happens before the PR on purpose: the Reviewer never waits for CI, and CI runs on code that already passed review. Only the Coder waits, at the independent merge gate. A CI failure after approval means the Reviewer's local commands miss something CI runs; the fix is to add it to the project's `CLAUDE.md`.
