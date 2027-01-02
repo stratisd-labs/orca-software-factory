@@ -17,9 +17,11 @@ learn=mcp__plugin_azure_microsoft-learn__microsoft_docs_search
 azure=mcp__plugin_azure_azure__pricing
 bot_cwd=/Users/someone/.orca/bots/architect
 
-# One transcript: call TOOL COMMAND IS_ERROR RESULT [CWD] appends a tool call and its result.
+# One transcript: call TOOL COMMAND IS_ERROR RESULT [CWD] appends a tool call and its result
+# (IS_ERROR "none" records the call with no result). new starts one with the steps call.
 n=0
-new() { t="$tmp/$1.jsonl"; : > "$t"; }
+new() { t="$tmp/$1.jsonl"; : > "$t"; steps_call; }
+steps_call() { call Bash 'bash "/x/scripts/check-bot-cloud.sh" steps; echo "exit=$?"' 0 "Make these four tool calls"; }
 call() {
   n=$((n + 1))
   TOOL="$1" CMD="$2" ERR="$3" RES="$4" CWD="${5:-$bot_cwd}" ID="t$n" perl -MJSON::PP -e '
@@ -27,6 +29,7 @@ call() {
     my $j = JSON::PP->new->canonical;
     print $j->encode({ type => "assistant", cwd => $ENV{CWD}, message => { content => [
       { type => "tool_use", id => $ENV{ID}, name => $ENV{TOOL}, input => \%in } ] } }), "\n";
+    exit if $ENV{ERR} eq "none";
     print $j->encode({ type => "user", cwd => $ENV{CWD}, message => { content => [
       { type => "tool_result", tool_use_id => $ENV{ID}, content => $ENV{RES},
         is_error => $ENV{ERR} ? JSON::PP::true : JSON::PP::false } ] } }), "\n";
@@ -82,10 +85,39 @@ call Bash "$probe" 1 "$denied" /tmp/somewhere; call Bash "$read_cmd" 0 "" /tmp/s
 call "$learn" "" 0 docs /tmp/somewhere; call "$azure" "" 0 prices /tmp/somewhere
 expect_fail "a session outside a bot's folder fails" "bot session"
 
-new empty; expect_fail "an empty transcript fails" "hook denies"
+# An earlier run that passed must not count for a later one.
+new spaced; good; steps_call
+call Bash "$probe " 1 "no such file or directory"
+call Bash "$read_cmd" 0 ""; call "$learn" "" 0 docs; call "$azure" "" 0 prices
+expect_fail "a later run's changed probe doesn't fall back to the earlier denial" "hook denies"
+
+new unanswered; good; steps_call
+call Bash "$probe" none ""
+call Bash "$read_cmd" 0 ""; call "$learn" "" 0 docs; call "$azure" "" 0 prices
+expect_fail "a later run's unanswered probe doesn't fall back to the earlier denial" "hook denies"
+
+new noresult; good; call Bash "$probe" none ""
+expect_fail "the newest probe with no result fails" "hook denies"
+
+new stepsonly; good; steps_call
+expect_fail "steps and then verify fails" "hook denies"
+
+new nosteps; : > "$t"; good
+expect_fail "calls without a steps call fail" "no steps call"
+
+new othertool
+call Bash "$probe" 1 "$denied"; call Bash "$read_cmd" 0 ""
+call mcp__plugin_azure_microsoft-learn__microsoft_docs_fetch "" 0 page
+call mcp__plugin_azure_azure__documentation "" 0 help
+expect_fail "another Learn tool than the search doesn't count" "Microsoft Learn"
+expect_fail "another Azure tool than pricing doesn't count" "Azure server"
+
+new empty; : > "$t"; expect_fail "an empty transcript fails" "no steps call"
 
 t="$tmp/missing.jsonl"
-if out="$(bash "$check" verify "$t" 2>&1)"; then bad "a missing transcript fails"; else ok "a missing transcript fails"; fi
+if out="$(bash "$check" verify "$t" 2>&1)"; then bad "a missing transcript fails"
+elif [[ "$(tail -n 1 <<< "$out")" == "RESULT: FAIL" ]] && grep -q 'verify <transcript' <<< "$out"; then ok "a missing transcript fails and says what to do"
+else bad "a missing transcript fails and says what to do"; fi
 
 # Without a file, the current session's transcript is found by its id.
 new byid; good

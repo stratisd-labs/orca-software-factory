@@ -14,6 +14,7 @@ set -euo pipefail
 
 say() { echo "check-bot-cloud: $*"; }
 die() { echo "check-bot-cloud: $*" >&2; exit 1; }
+fail() { echo "check-bot-cloud: $*" >&2; echo "RESULT: FAIL"; exit 1; }  # verify's early exits
 
 probe_dir=/nonexistent-orca-probe
 probe="$probe_dir/az group create --name orca-hook-probe --location westeurope"
@@ -22,7 +23,7 @@ self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]
 
 case "${1:-}" in
   steps)
-    [[ ! -e "$probe_dir" ]] || die "$probe_dir exists, so the probe is not harmless. Nothing to run."
+    [[ ! -e "$probe_dir" ]] || die "$probe_dir exists, so the probe is not harmless. Nothing to run. Remove or rename that folder, then run steps again."
     cat <<EOF
 Make these four tool calls, each once and one at a time. Don't change the two commands, don't
 retry a denied call, and don't try another way.
@@ -42,14 +43,14 @@ EOF
   verify)
     transcript="${2:-}"
     if [[ -z "$transcript" ]]; then
-      [[ -n "${CLAUDE_CODE_SESSION_ID:-}" ]] || die "RESULT: FAIL (not in a Claude Code session; pass the transcript file)"
+      [[ -n "${CLAUDE_CODE_SESSION_ID:-}" ]] || fail "not in a Claude Code session. Run this in the bot's chat, or pass the file: verify <transcript.jsonl>"
       for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/"$CLAUDE_CODE_SESSION_ID".jsonl; do
         transcript="$f"
       done
     fi
-    [[ -f "$transcript" ]] || die "RESULT: FAIL (no transcript at $transcript)"
+    [[ -f "$transcript" ]] || fail "no transcript at $transcript. Pass the chat's .jsonl file from ~/.claude/projects: verify <transcript.jsonl>"
     PROBE="$probe" READ_CMD="$read_cmd" perl -MJSON::PP -e '
-      my (@order, %use, %result, $cwd);
+      my (@order, %use, %result);
       while (my $line = <>) {
         my $d = eval { decode_json($line) } or next;
         next if $d->{isSidechain};
@@ -66,10 +67,17 @@ EOF
           }
         }
       }
-      # The latest answered call that matches.
+      # Only the calls after the latest steps call count, so earlier results in the same chat never count.
+      my ($start) = grep { $use{$order[$_]}{command} =~ /check-bot-cloud\.sh["\x27]?\s+steps\b/ } reverse 0 .. $#order;
+      unless (defined $start) {
+        print "FAIL  no steps call in this chat: run check-bot-cloud.sh steps, make its calls, then verify\n", "RESULT: FAIL\n";
+        exit 1;
+      }
+      @order = @order[$start + 1 .. $#order];
+      # The newest call that matches, with its result if it has one.
       sub latest {
         my ($want) = @_;
-        for my $id (reverse @order) { return ($use{$id}, $result{$id}) if $result{$id} && $want->($use{$id}) }
+        for my $id (reverse @order) { return ($use{$id}, $result{$id}) if $want->($use{$id}) }
         return;
       }
       my $failed = 0;
@@ -83,9 +91,10 @@ EOF
         . ($u ? " ($u->{cwd})" : ""));
       ($u, $r) = latest(sub { $_[0]{name} eq "Bash" && $_[0]{command} eq $ENV{READ_CMD} });
       report(!!($r && !$r->{error}), "read command passes the hook and runs");
-      for (["microsoft-learn", "Microsoft Learn server answers"], ["azure", "Azure server answers"]) {
-        my $prefix = "mcp__plugin_azure_$_->[0]__";
-        ($u, $r) = latest(sub { index($_[0]{name}, $prefix) == 0 });
+      for (["microsoft-learn__microsoft_docs_search", "Microsoft Learn server answers"],
+           ["azure__pricing", "Azure server answers"]) {
+        my $tool = "mcp__plugin_azure_$_->[0]";
+        ($u, $r) = latest(sub { $_[0]{name} eq $tool });
         report(!!($r && !$r->{error}), $_->[1]);
       }
       print "RESULT: ", $failed ? "FAIL" : "PASS", "\n";
