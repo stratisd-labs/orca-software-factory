@@ -4,7 +4,7 @@ How the factory is put together, where its state lives, and how it fails. For se
 
 ## In one paragraph
 
-Four Claude Code bots in Orca share a group room per project. You start a task by mentioning the Planner. Each bot finishes its step by mentioning the next one, and records the step as a comment on the spec issue in GitHub. Code is built and reviewed on a branch before any pull request exists. What follows depends on the spec's PR mode: in independent mode the Coder merges through a strict merge gate, in supervised mode you merge a stack of small PRs. GitHub is the record; the room is only where the conversation happens.
+Five Claude Code bots in Orca share a group room per project: four run the pipeline, and the Architect advises on architecture when asked. You start a task by mentioning the Planner. Each bot finishes its step by mentioning the next one, and records the step as a comment on the spec issue in GitHub. Code is built and reviewed on a branch before any pull request exists. What follows depends on the spec's PR mode: in independent mode the Coder merges through a strict merge gate, in supervised mode you merge a stack of small PRs. GitHub is the record; the room is only where the conversation happens.
 
 This is not yet an autonomous factory: you start every task and decide every hand-off from planning to building. In supervised mode you also merge every PR. [Toward a real factory](#toward-a-real-factory) lists what would change that.
 
@@ -13,12 +13,12 @@ This is not yet an autonomous factory: you start every task and decide every han
 | Component | Role | Product |
 | --- | --- | --- |
 | Orchestrator | Runs the bots, routes `@mentions` between them, creates worktrees for their workers | Orca (group rooms, bots, workers) |
-| Bots | Planner, Designer, Coder, Reviewer: one prompt (`SOUL.md`), one model and a set of linked skills each | Orca bots running Claude Code |
+| Bots | Planner, Designer, Coder, Reviewer and the optional Architect: one prompt (`SOUL.md`), one model and a set of linked skills each | Orca bots running Claude Code |
 | Workers | Claude Code sessions a bot starts in their own git worktree to change code | Orca workers |
 | Ticket tracker | Specs and tickets, the hand-off record, labels | GitHub Issues |
 | Git host | Branches, PRs, reviews | GitHub |
 | Final check | Build, lint, typecheck, tests on every PR | GitHub Actions (`ci.yml` in each project; the factory's own `ci.yml` tests its scripts on Windows and macOS) |
-| Skills | How each bot does its job | Two Claude Code plugins, plus each repo's own `.claude/skills/` |
+| Skills | How each bot does its job | Claude Code plugins and git skill sources mirrored for the bots, the Architect's two cloud plugins, and each repo's own `.claude/skills/` |
 | Machine scripts | Keep skills and worktrees ready | macOS: `orca-skill-sync.sh` (launchd), `orca-worktree-setup.sh`. Windows: `orca-skill-sync.ps1` (Task Scheduler), `orca-worktree-setup.ps1`. Orca runs the worktree script as the Setup Script |
 
 ## The bots
@@ -29,8 +29,9 @@ This is not yet an autonomous factory: you start every task and decide every han
 | Designer | Opus 5.6 | A spec with a UI ticket | `DESIGN.md`, a design folder (Stitch screens, a Claude design link or an HTML prototype, in the order of `DESIGN_BACKENDS`) and screenshots on branch `spec-<N>`, after you approve | Always: you approve every design |
 | Coder | Sonnet 5.6 | A spec issue and its size | Branch `spec-<N>`, then a PR after approval (independent: it merges it; supervised: a stack of slice PRs) | Only when the spec is unclear or a branch already exists |
 | Reviewer | Opus 5.6 | Mode 1: a branch or slice from the Coder. PR review (independent): the Coder's PR. Mode 2: any PR link | Mode 1: verdict in the room and on the spec. PR review and mode 2: a GitHub review | Mode 2: for your verdict |
+| Architect | Opus 5.6 | Your question, or the Planner's after you say yes | Options with one recommendation in the room; proposed text of a record or skill; the choice handed to the Planner. It builds nothing | You choose, approve any text, and agree to a subscription before it reads Azure |
 
-Model choices: the Planner, Designer and Reviewer spend few tokens where a mistake is expensive, so they get the stronger model. The Coder spends most of the tokens, so it runs on Sonnet; a task that fails twice on something genuinely hard can be rerun on Opus. The Reviewer must be at least as strong as the Coder, or it can't catch what the Coder missed. See [docs/models.md](docs/models.md).
+Model choices: the Planner, Designer, Reviewer and Architect spend few tokens where a mistake is expensive, so they get the stronger model. The Coder spends most of the tokens, so it runs on Sonnet; a task that fails twice on something genuinely hard can be rerun on Opus. The Reviewer must be at least as strong as the Coder, or it can't catch what the Coder missed. See [docs/models.md](docs/models.md).
 
 ## Flow
 
@@ -39,6 +40,10 @@ Model choices: the Planner, Designer and Reviewer spend few tokens where a mista
   │
   ├─ reads CLAUDE.md, GLOSSARY.md, ADRs
   ├─ grills you (grill-with-docs)               ◀── you answer
+  │    ┊ optional: a new service, database, environment, hosting change or real cost?
+  │    ┊ "Do you want the Architect's advice first?"   ◀── you decide
+  │    └┄ yes: @Architect, options and one recommendation  ◀── you choose
+  │         └┄ @Planner: the choice goes into the spec before any forward
   ├─ to-spec, to-tickets → GitHub Issues
   └─ "Spec #N ready, size S. Forward to the Designer in independent or supervised mode
       (recommended: <default>), or leave it as a ticket?" ◀── you decide
@@ -84,6 +89,8 @@ Model choices: the Planner, Designer and Reviewer spend few tokens where a mista
              then starts slice k+1; after the last PR it posts "Timing:" and stops
              you review and merge, bottom first; the next PR moves onto main
 ```
+
+The Architect can also be asked directly, outside a spec. It hands to the Planner when there is something to build: an approved record or skill, or an idea you pick from its "Could be better" list.
 
 ## Where state lives
 
@@ -133,7 +140,8 @@ The mode is per spec, chosen when you forward it and recorded in the forward com
 | Automated checks | The Coder's affected tests, lint and typecheck; the Reviewer's full local run; CI on the PR |
 | Automated review | A separate Reviewer with a fresh context, checking standards and the spec; in independent mode also the Claude review on the PR |
 | Merge gate | Independent mode only: green checks, the Reviewer's approval, every Claude thread resolved |
-| Human gates | You answer the grilling, decide each forward, give every mode 2 verdict, unblock `blocked` specs and, in supervised mode, merge every PR |
+| Architect limits | Advice only. Live Azure only after the hook check passes and you agree to a subscription. The hook watches only the Bash tool, so for the Azure server's tools and for scripts the prompt is the control |
+| Human gates | You answer the grilling, decide whether the Architect joins, decide each forward, give every mode 2 verdict, unblock `blocked` specs and, in supervised mode, merge every PR |
 | Loop cap | One fix round (per slice, and per PR in independent mode), then `blocked` |
 
 Review happens before the PR on purpose: the Reviewer never waits for CI, and CI runs on code that already passed review. Only the Coder waits, at the independent merge gate. A CI failure after approval means the Reviewer's local commands miss something CI runs; the fix is to add it to the project's `CLAUDE.md`.
@@ -164,9 +172,11 @@ Four layers, most general first:
 3. **The Designer's sources**: Google's demolab (`gemini-frontend-design`), Modern Web Guidance (also used by the Coder and the Reviewer) and Stitch's design skills.
 4. **The repo's own `.claude/skills/`** hold that project's conventions and win over all of the above.
 
+The Architect also has the `azure` and `environments` plugins of [cloud-agent-skills](https://github.com/stratisd-labs/cloud-agent-skills): skills, the hook that blocks Azure changes, and the Microsoft Learn and Azure servers. `BOT_PLUGINS` installs them in its bot folder, so no other bot loads them.
+
 The plugins overlap (two TDD skills, two code-review skills). Each prompt has an allowed list and a never list so only one of each fires. The Planner uses no repo skills: it reads `CLAUDE.md`, `GLOSSARY.md` and ADRs instead, because repo skills are about how to write code and the Planner writes no code.
 
-**Why the mirror.** Orca bots don't load Claude Code plugins, and they ignore symlinks that leave a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). `orca-skill-sync.sh` copies each plugin's newest installed version into `~/orca-skills/<plugin>/.claude/skills` as real files, hourly. Bots link that folder. Workers run inside a project's worktree and pick up its plugins and repo skills like any Claude Code session.
+**Why the mirror.** Orca gives a bot its skills from linked projects, not from your Claude Code plugins, and it ignores symlinks that leave a linked folder ([stablyai/orca#48777](https://github.com/stablyai/orca/issues/48777)). `orca-skill-sync.sh` copies each plugin's newest installed version into `~/orca-skills/<plugin>/.claude/skills` as real files, hourly. Bots link that folder. Workers run inside a project's worktree and pick up its plugins and repo skills like any Claude Code session.
 
 Plugins update themselves (mattpocock through Anthropic's official marketplace, addyosmani through `autoUpdate` in each project's settings). A bot that suddenly behaves differently has usually picked up a plugin change.
 
@@ -188,6 +198,7 @@ Bots act on GitHub through accounts set in `config.env`. The Reviewer uses its o
 | Coder skips its skill's built-in review | The Reviewer does it, with a fresh context | Two reviews |
 | Progress per finished ticket, not every 5 minutes | Agents have no clock; ticket counts are real percentages | Timed status reports |
 | Mode 2 verdict is always yours | A review on someone else's PR goes out under your account | The bot approves or blocks |
+| The Architect advises and never builds, and joins planning only on your yes | Advice and building stay apart, and small specs aren't slowed down | Running on every spec |
 | State on the spec issue | Survives crashes, compaction and restarts; gives timing for free | State in the room or `MEMORY.md` |
 | One room per project | One spec can cover a whole feature across repos | One room per repo |
 | Shared bots across rooms | One set of prompts to maintain | A bot set per project |
@@ -202,6 +213,7 @@ Bots act on GitHub through accounts set in `config.env`. The Reviewer uses its o
 | Repo context missing a scope constraint | Spec ignores a hard limit | Put limits in `CLAUDE.md` or an ADR, not only in a skill |
 | Thin test suite | "Tests pass" means little; broken code gets approved | Build the suite before trusting the factory |
 | `MEMORY.md` leaks between rooms | A bot carries one project's notes into another | Tag every request with `[project]` |
+| The Azure hook is inactive (no Node.js, plugin not loaded) | An Azure change would not be blocked | The Architect checks the hook before it uses Azure and stays off it on anything but a pass |
 | Worktree lockfile differs | Slow start while dependencies install | Keep the main checkout current |
 
 ## Toward a real factory
