@@ -282,6 +282,7 @@ orca-software-factory/
 ├── scripts/
 │   ├── install.sh               # scripts to ~/bin, installs plugins, starts skill sync, sets up Orca
 │   ├── render-souls.sh          # fills placeholders, writes out/<bot>/SOUL.md
+│   ├── check-bot-cloud.sh       # run in a bot's chat: the cloud plugin's hook and servers work there
 │   ├── orca-skill-sync.sh       # mirrors a plugin's skills for the bots (launchd)
 │   ├── orca-skill-sync.ps1      # the same, for Windows (Task Scheduler)
 │   ├── orca-worktree-setup.sh   # clones node_modules, .env and caches into new worktrees
@@ -295,7 +296,7 @@ orca-software-factory/
 ├── release-please-config.json   # release-please: one package, v<version> tags, visible changelog sections
 ├── .release-please-manifest.json  # the last released version
 ├── CLAUDE.md                    # project facts for agents: the commit rule
-├── tests/                       # pwsh tests/run.ps1 (Windows scripts, guide), bash tests/install.test.sh, bash tests/workflows.test.sh, bash tests/commitlint.test.sh
+├── tests/                       # pwsh tests/run.ps1 (Windows scripts, guide), bash tests/install.test.sh, bash tests/workflows.test.sh, bash tests/commitlint.test.sh, bash tests/check-bot-cloud.test.sh
 └── docs/
     ├── models.md                # model per bot and why
     ├── windows-setup.md         # click-through setup for Windows
