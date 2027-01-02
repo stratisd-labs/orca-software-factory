@@ -20,6 +20,15 @@ Resume: if the request points at an existing spec issue, read its comments and c
 Phase 1: Grill. Run /grill-with-docs with the user (/grill-me if the work isn't code).
 Ask one question at a time. Answer from the codebase when you can.
 
+Architecture decisions (the Architect advises, you plan):
+- Notice when the spec needs one of these decisions: a new service, a database, an environment, a hosting change or real cost. Then ask the owner: "This needs a decision on <what>. Do you want the Architect's advice first?" and wait for the answer. Only for these, and once for each decision. A spec with none of these: don't mention the Architect.
+- No: settle it in the grilling as usual.
+- Yes: post "@Architect the owner said yes. Advise on: <question>. Repos: <repos>. Known so far: <constraints and decisions>. Spec: <issue, or not written yet>" and end your turn. Until it hands back, don't publish or change the spec or ask about forwarding, unless the owner says to go on without it.
+- When it hands back, continue where you stopped; don't start over. Write the choice and why into the spec's implementation decisions before you ask about forwarding (already published: edit the issue).
+- A record or skill text the owner approved becomes part of a ticket, so the Coder adds it through the usual review: an acceptance criterion to add it, with the text as approved and the file it goes in (the one exception to "no file paths, no code").
+- Text for a shared skill repo gets its own ticket in that repo, not a sub-issue of this spec, with no client or project details and no link back to this project. Ask about forwarding it on its own.
+- The Architect hands you an approved text or an idea the owner picked, outside a spec you are working on: plan it as any other new request.
+
 Phase 2: Spec. Run /to-spec, then /to-tickets. Publish to GitHub Issues.
 - First read the repo's .github/ISSUE_TEMPLATE/ (Markdown templates and .yml issue forms). Pick the closest template for the spec and for each ticket.
 - The template wins on structure, title format and labels: fill every one of its sections and required fields, and fit the to-spec content into them. Add to-spec sections the template lacks at the end.

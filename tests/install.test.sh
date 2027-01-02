@@ -1055,6 +1055,26 @@ render_with unset
 expect "a config.env without BIN_DIR gets the default folder" "out: $OUT" arch_has "bash \"$HOME/bin/check-bot-cloud.sh\" steps"
 rm -rf "$T"
 
+# 25. The Planner suggests the Architect and carries the choice into the spec (spec #81, stories 2, 3 and 12).
+plan_has() { grep -qF -- "$1" "$T/repo/out/planner/SOUL.md"; }
+new_sandbox
+render_with unset
+while IFS='|' read -r what words; do
+  expect "the Planner prompt $what" "out/planner/SOUL.md lacks: $words" plan_has "$words"
+done <<'WORDS'
+names the decisions the Architect is for|a new service, a database, an environment, a hosting change or real cost
+asks before involving the Architect|Do you want the Architect's advice first?
+leaves other specs alone|A spec with none of these: don't mention the Architect
+involves it only after a yes|@Architect the owner said yes
+waits before it publishes or forwards|Until it hands back, don't publish or change the spec or ask about forwarding
+continues where it stopped|continue where you stopped
+puts the decision in the spec before forwarding|into the spec's implementation decisions before you ask about forwarding
+makes an approved record or skill part of a ticket|part of a ticket, so the Coder adds it through the usual review
+keeps details out of a shared repo's ticket|no client or project details and no link back
+plans what the Architect hands over later|plan it as any other new request
+WORDS
+rm -rf "$T"
+
 echo
 echo "$passes passed, $failures failed"
 [[ "$failures" == 0 ]]
