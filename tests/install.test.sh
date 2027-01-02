@@ -1082,10 +1082,12 @@ while IFS='|' read -r what words; do
 done <<'WORDS'
 hands back to the Planner|one "@Planner" post
 hands back only after the owner chose|once the owner has chosen
-gives the choice and why|the choice and why
+gives the choice and why|the choice (or none) and why
 hands over the approved text|the approved text with the file and repo it goes in
 sends a picked idea to the Planner|picks an idea from Could be better
 leaves the list alone until then|until the owner picks it
+hands back whenever the advice was for a spec|The Planner asked you, or the advice was for a spec
+hands back when nothing was chosen|wants none of the options, or there is nothing to choose
 WORDS
 rm -rf "$T"
 
