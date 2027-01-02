@@ -95,6 +95,9 @@ The agents run commands, including the project's `scripts/check.sh`, through Git
 **`GITHUB_ALT_ACCOUNT is set but GITHUB_ALT_OWNERS is empty`** (or the reverse)
 Fill in both, or leave both empty.
 
+**`render-souls: SHARED_SKILL_REPOS: '...' is not owner/repo|what it is for`**
+Each line of `SHARED_SKILL_REPOS` in `config.env` is one repo, then `|`, then a few words on what it is for, such as `stratisd-labs/cloud-agent-skills|cloud rules`. Write the repo as `owner/repo`, not as a URL. Leave the setting empty for none. See [Adding a shared skill repo](skills.md#adding-a-shared-skill-repo).
+
 **`no value for {{NAME}}`**
 A `SOUL.md` uses a placeholder nothing fills. Add `NAME=...` to `config.env` or remove the placeholder.
 
