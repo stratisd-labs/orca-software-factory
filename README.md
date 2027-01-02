@@ -108,7 +108,7 @@ This:
 
 **That is everything `install.sh` does. You do three things by hand**, because Orca's command line can't do them:
 
-1. **Create the four bots** in Orca, with their exact names (step 5).
+1. **Create every bot** in Orca, with their exact names (step 5).
 2. **Paste each prompt** that `install.sh` names, then run `./scripts/install.sh --prompts-pasted` (step 5).
 3. **Link each bot's skill folders** to it (step 5).
 
@@ -147,7 +147,7 @@ Or from a terminal, once for each of the five folders: `orca repo add --path ~/o
 
 Create one bot per folder in `bots/`. Do these four steps for each bot, in order.
 
-1. **Create the bot** with its exact name: `Planner`, `Designer`, `Coder` or `Reviewer`. The prompts hand work to each other by `@name`.
+1. **Create the bot** with its exact name: `Planner`, `Designer`, `Coder`, `Reviewer` or `Architect`. The prompts hand work to each other by `@name`.
 2. **Set the agent and model** from the table below. On macOS `./scripts/install.sh` sets the model for you each time you run it, once the bot exists, from `model_id` in `bots/<bot>/bot.yaml`, so only set the agent here and check the model afterwards. (Orca can't report a bot's current model, so the script sets it again on every run.) On Windows you set it by hand: see the [Windows guide](docs/windows-setup.md#8-create-the-bots-and-rooms-in-orca).
 3. **Paste the prompt.** Paste `out/<bot>/SOUL.md` as the bot's description, then check that the bot's own `SOUL.md` in Orca holds the full prompt. `bots/<bot>/bot.yaml` records the same settings for reference.
 4. **Link its skill projects** from the table below: the projects you added in step 4.
@@ -158,8 +158,9 @@ Create one bot per folder in `bots/`. Do these four steps for each bot, in order
 | `Designer` | Claude Code | Opus 5.6 | `demolab`, `modern-web-guidance`, `stitch-skills` |
 | `Coder` | Claude Code | Sonnet 5.6 | `mattpocock-skills`, `agent-skills`, `modern-web-guidance` |
 | `Reviewer` | Claude Code | Opus 5.6 | `mattpocock-skills`, `agent-skills`, `modern-web-guidance` |
+| `Architect` | Claude Code | Opus 5.6 | `mattpocock-skills` |
 
-> **Do not link `agent-skills` to the Planner or the Designer.** Their prompts forbid those skills, and a bot that sees them is set up wrongly. The Designer gets only `demolab`, `modern-web-guidance` and `stitch-skills`, no `mattpocock-skills` either.
+> **Do not link `agent-skills` to the Planner, the Designer or the Architect.** Their prompts forbid those skills, and a bot that sees them is set up wrongly. The Designer gets only `demolab`, `modern-web-guidance` and `stitch-skills`, no `mattpocock-skills` either.
 
 #### The Designer's design backends
 
@@ -187,6 +188,7 @@ The Designer designs in Stitch through an MCP server, and only when you set `STI
 | `Designer` | `gemini-frontend-design`, `modern-web-guidance`, and Stitch's design skills (for example `extract-design-md`, `generate-design`). The Claude design backend is not a skill: check it with the question above |
 | `Coder` | `tdd`, `diagnosing-bugs`, `codebase-design`, `pr`, `frontend-ui-engineering`, `source-driven-development`, `modern-web-guidance` |
 | `Reviewer` | `code-review`, `security-and-hardening`, `accessibility-engineering`, `modern-web-guidance` |
+| `Architect` | `codebase-design`, `domain-modeling`, the `azure-*` skills and `environments-choose-shape` (from its [own plugins](#2-install-the-scripts-and-skill-sync)) |
 
 Some skills show as linked but can't be started by the bot itself: they only start when you type their slash command in the bot's chat. For the Planner these are `to-spec`, `to-tickets`, `grill-with-docs` and `grill-me`; for the Coder, `implement` and `implement-spec`. A bot that lists them as "linked but not startable" is set up correctly.
 
@@ -201,10 +203,10 @@ Each run prints one line per server: registered, updated (the command in `config
 
 ### 6. Add each project
 
-A room is per **project**, not per repo. The same four bots serve every room.
+A room is per **project**, not per repo. The same bots serve every room.
 
 1. In Orca, add each of the project's repos and set each one's **Setup Script** to `scripts/worktree-setup.sh`.
-2. Create one group room named `<project> build` and add `Planner`, `Designer`, `Coder` and `Reviewer`.
+2. Create one group room named `<project> build` and add `Planner`, `Designer`, `Coder`, `Reviewer` and `Architect` (it advises on architecture when you ask, and never builds).
 
 **Single-repo project.** The project and the repo share a name, for example `my-project build` for the repo `my-project`. Issues are written `#42`, branches `spec-42`.
 
@@ -277,7 +279,10 @@ orca-software-factory/
 │   ├── coder/
 │   │   ├── SOUL.md
 │   │   └── bot.yaml
-│   └── reviewer/
+│   ├── reviewer/
+│   │   ├── SOUL.md
+│   │   └── bot.yaml
+│   └── architect/
 │       ├── SOUL.md
 │       └── bot.yaml
 ├── scripts/

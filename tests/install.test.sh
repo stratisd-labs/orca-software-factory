@@ -569,7 +569,7 @@ cache_all
 STUB_BOTS="Planner Coder" run_install
 expect "skips a bot that does not exist and registers nothing" "orca: $(orca_calls)" orca_lacks "tools add"
 expect "says which bots to create and to run install.sh again" "out: $OUT" \
-  out_has "bots not created in Orca yet: Designer, Reviewer, Architect. Create them, then run ./scripts/install.sh again"
+  out_has "bots not created in Orca yet: Architect, Designer, Reviewer. Create them, then run ./scripts/install.sh again"
 expect "still succeeds" "exit $RC: $OUT" rc_is_zero
 rm -rf "$T"
 
@@ -690,7 +690,7 @@ new_sandbox
 cache_all
 STUB_BOTS="Planner" run_install
 expect "sets the model only of bots that exist" "orca: $(orca_calls)" orca_lacks "bot set --bot Coder"
-expect "names the missing bots" "out: $OUT" out_has "bots not created in Orca yet: Coder, Designer, Reviewer."
+expect "names the missing bots" "out: $OUT" out_has "bots not created in Orca yet: Architect, Coder, Designer, Reviewer."
 expect "names them in one line only" "count $(grep -c "bots not created in Orca yet" <<< "$OUT")" test "$(grep -c "bots not created in Orca yet" <<< "$OUT")" = 1
 expect "still succeeds" "exit $RC: $OUT" rc_is_zero
 rm -rf "$T"
@@ -921,6 +921,42 @@ done
 expect "this repo asks for conventional commits in its CLAUDE.md" "claude" grep -qF "Every commit is a conventional commit" "$repo/CLAUDE.md"
 expect "and has a commitlint config" "config" test -f "$repo/commitlint.config.mjs"
 
+rm -rf "$T"
+
+# 22. The Architect bot (spec #81): it advises and never builds.
+arch_has() { grep -qF -- "$1" "$T/repo/out/architect/SOUL.md"; }
+yaml_keys() { sed -n 's/^\([a-z_]*\):.*/\1/p' "$repo/bots/$1/bot.yaml"; }
+expect "its settings reference has the same keys as the Coder's" "keys: $(yaml_keys architect 2>&1)" \
+  test "$(yaml_keys architect 2>/dev/null)" = "$(yaml_keys coder)"
+expect "it runs on Opus" "yaml" grep -q '^model_id: claude-opus-5-6$' "$repo/bots/architect/bot.yaml"
+
+new_sandbox
+render_with unset
+expect "the Architect's prompt renders" "out: $OUT" exists "$T/repo/out/architect/SOUL.md"
+while IFS='|' read -r what words; do
+  expect "the Architect prompt $what" "out/architect/SOUL.md lacks: $words" arch_has "$words"
+done <<'WORDS'
+starts only for the owner or a Planner the owner agreed to|only when the owner asks you, or when the Planner asks after the owner said yes
+reads the project before it advises|CLAUDE.md, GLOSSARY.md, the decision records (ADRs), the repo's skills and the infrastructure code
+lets the project's rules win|The project's rules win
+fits the project's size|the size of the project
+gives two or three options and one recommendation|two or three options, then one recommendation
+gives costs as estimates with their assumptions|marked as an estimate, with its assumptions
+answers a small question shortly|A small question gets a short answer
+keeps extra ideas apart|Could be better
+starts nothing from that list|Nothing on that list starts by itself
+never designs around a rule|never design around it
+never builds or changes a cloud|never write production code, open a PR or change anything in a cloud
+says what it could not check|What I couldn't check
+does not use live Azure|Don't use live Azure
+WORDS
+rm -rf "$T"
+
+new_sandbox
+cache_all
+STUB_BOTS="Architect" run_install
+expect "sets the Architect's model" "orca: $(orca_calls)" orca_has "orca bot set --bot Architect --model claude-opus-5-6"
+expect "names the Architect's prompt to paste" "out: $OUT" out_has "paste out/architect/SOUL.md into Architect"
 rm -rf "$T"
 
 echo

@@ -1,0 +1,26 @@
+# Reference for creating this bot in Orca. Orca doesn't read this file:
+# copy these settings into the New bot dialog and the bot's settings.
+
+name: Architect               # exact: install.sh and BOT_PLUGINS find the bot by this name
+agent: Claude Code
+model: Opus 5.6               # claude-opus-5-6; few tokens, and a wrong choice is expensive
+model_id: claude-opus-5-6
+computer: your own computer, Mac or Windows
+
+# Prompt: render with ./scripts/render-souls.sh, then paste out/architect/SOUL.md
+# (or ./scripts/render-souls.sh --copy architect).
+soul: bots/architect/SOUL.md
+
+# Skill sources to link (created by ./scripts/install.sh).
+# Only codebase-design and domain-modeling are used from here. Repo skills are read
+# from each repo. Not agent-skills: the Architect takes no general architecture collection.
+skill_sources:
+  - ~/orca-skills/mattpocock-skills
+
+# Plugins: the azure and environments plugins of cloud-agent-skills, installed for this bot only by
+# ./scripts/install.sh (Windows: scripts/orca-bot-plugins.ps1) from BOT_PLUGINS in config.env.
+
+rooms: every "<project> build" room
+
+# Starts work when: you @mention it in a room, or the Planner does after you said yes.
+# Hands off to: you. It advises; it never builds.
