@@ -480,6 +480,8 @@ if PATH="/usr/bin:/bin:/usr/sbin:/sbin" command -v node >/dev/null; then
   echo "  skip  no-Node test: a node exists in /usr/bin or /bin"
 else
   expect "warns when Node.js is missing" "out: $OUT" out_has "Node.js not found. The Designer needs Node.js 22 or newer"
+  expect "and says the Azure hook blocks nothing without it" "out: $OUT" \
+    out_has "The Architect's Azure hook runs on Node.js too: without it nothing is blocked"
   expect "still succeeds without Node.js" "exit $RC: $OUT" rc_is_zero
 fi
 rm -rf "$T"
@@ -830,9 +832,28 @@ rm -rf "$T"
 new_sandbox
 cache_all
 bot_home architect Architect
+sed -i.bak '/^SKILL_MARKETPLACES=/s/ cloud-agent-skills=[^" ]*//' "$T/repo/config.env"
+STUB_FAIL_INSTALL="azure@cloud-agent-skills" run_install
+expect "a failed install of an unlisted marketplace says where to add it" "out: $OUT" \
+  out_has "add it to SKILL_MARKETPLACES in config.env as cloud-agent-skills=owner/repo"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+bot_home architect Architect
+STUB_FAIL_INSTALL="azure@cloud-agent-skills" run_install
+expect "with the marketplace listed there is no such hint" "out: $OUT" not_out_has "add it to SKILL_MARKETPLACES"
+expect "an empty BOT_PLUGINS is not reported as missing" "out: $OUT" not_out_has "no BOT_PLUGINS line"
+rm -rf "$T"
+
+new_sandbox
+cache_all
+bot_home architect Architect
 perl -0pi -e 's/^BOT_PLUGINS=".*?\n"\n//ms' "$T/repo/config.env"
 run_install
 expect "a config.env from before BOT_PLUGINS installs no bot plugin" "calls: $(calls)" call_lacks '--scope local'
+expect "and says so, with what to copy" "out: $OUT" \
+  out_has "no BOT_PLUGINS line in config.env, so no bot got its own plugins"
 expect "and succeeds" "exit $RC: $OUT" rc_is_zero
 rm -rf "$T"
 
