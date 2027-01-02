@@ -32,7 +32,7 @@ Copy-Item config.example.env config.env
 notepad config.env
 ```
 
-Fill in the GitHub accounts, as the comments in the file say. Only the `GITHUB_*` lines matter on Windows, `SKILL_PLUGINS`, `SKILL_MARKETPLACES` and `BOT_PLUGINS` for [one bot's own plugins](#one-bots-own-plugins), and `SHARED_SKILL_REPOS`, which you copy into the Architect's prompt in [step 6](#6-fill-in-the-prompts-by-hand). The rest of `config.env` is read by `install.sh`, which you don't run. Keep a copy of `config.env` somewhere safe: it is git-ignored, so deleting the folder deletes it.
+Fill in the GitHub accounts, as the comments in the file say. Only the `GITHUB_*` lines matter on Windows, and `SKILL_PLUGINS`, `SKILL_MARKETPLACES` and `BOT_PLUGINS` for [one bot's own plugins](#one-bots-own-plugins), and `SHARED_SKILL_REPOS`, which you copy into the Architect's prompt in [step 6](#6-fill-in-the-prompts-by-hand). The rest of `config.env` is read by `install.sh`, which you don't run. Keep a copy of `config.env` somewhere safe: it is git-ignored, so deleting the folder deletes it.
 
 ## 2. Install the skill plugins
 
@@ -249,15 +249,26 @@ It installs each plugin for that bot's folder only, updates it, and can be run a
 
 The Architect reads Azure with your own sign-in (`az login`), and only after its hook check passes. Read [your Azure sign-in](../README.md#your-azure-sign-in), [what the hook can and can't stop](../README.md#what-the-hook-can-and-cant-stop) and [how to move to a read-only identity](../README.md#move-to-a-read-only-identity). The hook watches only the Bash tool, not a PowerShell one.
 
-On Windows, the separate Azure CLI folder in the read-only steps is signed in like this:
+On Windows, step 2 of the [read-only steps](../README.md#move-to-a-read-only-identity) is done in PowerShell. Sign out of everything first (skip the lines for tools you don't use; the last one needs the `Az` module):
 
 ```powershell
-$env:AZURE_CONFIG_DIR = "$HOME\.azure-architect"
-az login --service-principal --username <appId> --password <password> --tenant <tenant>
-Remove-Item Env:AZURE_CONFIG_DIR
+az account clear
+azd auth logout
+Clear-AzContext -Scope CurrentUser -Force
 ```
 
-In the bot's `settings.local.json` (under `%USERPROFILE%\.orca\bots\<folder>\.claude`), write the folder as `C:/Users/<you>/.azure-architect`. None of this has been tried on Windows.
+Then run `az login` for a user account. For a service principal, read the password at a hidden prompt, so that it stays out of your PowerShell history:
+
+```powershell
+$secure = Read-Host 'Password' -AsSecureString
+$password = [System.Net.NetworkCredential]::new('', $secure).Password
+az login --service-principal --username <appId> --password="$password" --tenant <tenant>
+Remove-Variable password, secure
+```
+
+To keep your own sign-ins instead, skip the sign-out commands, run `$env:AZURE_CONFIG_DIR = "$HOME\.azure-architect"` before signing in, and `Remove-Item Env:AZURE_CONFIG_DIR` after.
+
+Step 3 applies on either route. The bot's `settings.local.json` is under `%USERPROFILE%\.orca\bots\<folder>\.claude`; if you use the separate folder, write it there as `C:/Users/<you>/.azure-architect`. None of this has been tried on Windows.
 
 ### Add each project
 

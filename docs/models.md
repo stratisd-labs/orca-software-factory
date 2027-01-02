@@ -16,7 +16,7 @@ On macOS, `install.sh` sets each existing bot's model from `model_id` in `bots/<
 
 ## The principle
 
-Spend the strong model where a mistake is expensive and the token count is low: deciding what to build (Planner), deciding how it looks (Designer) deciding whether it's right (Reviewer) and advising on how it should be built (Architect). Spend the faster model where the volume is: writing the code to a spec that already says what done looks like.
+Spend the strong model where a mistake is expensive and the token count is low: deciding what to build (Planner), deciding how it looks (Designer), deciding whether it's right (Reviewer) and advising on how it should be built (Architect). Spend the faster model where the volume is: writing the code to a spec that already says what done looks like.
 
 A Reviewer on a different model from the Coder is also a more independent check. The same model tends to miss the same things it got wrong.
 

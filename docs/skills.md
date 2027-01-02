@@ -132,8 +132,9 @@ Then run `./scripts/render-souls.sh` and paste the Architect's prompt (on Window
 1. **Choose a marketplace name that isn't already in use.** In a terminal that isn't inside Orca, run `claude plugin marketplace list`, and compare with the names in `SKILL_MARKETPLACES`. The scripts know a marketplace by its name only, so with a name that is taken you can get the other marketplace's plugins instead of yours. In your own repo, set an unused `name` in `marketplace.json` (`your-account-skills`, not `skills`). For someone else's repo the name is theirs, so a clash has to be resolved with them or by removing the other marketplace.
 2. Add `that-name=owner/repo` to `SKILL_MARKETPLACES` in `config.env`, on the same line as the others, separated by a space. The name must be the one in `marketplace.json`.
 3. Add each plugin as `plugin@that-name`: to `SKILL_PLUGINS` for all bots, or as an `Architect|plugin@that-name|1` line in `BOT_PLUGINS` for one bot (the number is the oldest major version you accept). Never both.
-4. Run `./scripts/install.sh`. On Windows, follow [One bot's own plugins](windows-setup.md#one-bots-own-plugins) for `BOT_PLUGINS`, and [steps 2 to 5](windows-setup.md#2-install-the-skill-plugins) with your plugin's name for `SKILL_PLUGINS`.
-5. A bot uses only the skills its prompt lists. Add the new ones to `bots/<bot>/SOUL.md` as in [Adding a skill](#adding-a-skill), render and paste, then start a new chat.
+4. Run `./scripts/install.sh`. On Windows, follow [One bot's own plugins](windows-setup.md#one-bots-own-plugins) for `BOT_PLUGINS`. For `SKILL_PLUGINS`, follow [steps 2 to 5](windows-setup.md#2-install-the-skill-plugins) with your plugin's name, then [add its folder to Orca as a project](windows-setup.md#7-add-the-skill-folders-to-orca-as-projects).
+5. For a `SKILL_PLUGINS` plugin, link the `~/orca-skills/<plugin>` project to each bot that needs it, in Orca ([step 5 of the setup](../README.md#5-create-the-bots-in-orca); on Windows, [step 8](windows-setup.md#8-create-the-bots-and-rooms-in-orca)). Without the link the bot never sees the skills. A `BOT_PLUGINS` plugin needs no link.
+6. A bot uses only the skills its prompt lists. Add the new ones to `bots/<bot>/SOUL.md` as in [Adding a skill](#adding-a-skill), render and paste, then start a new chat.
 
 ## Names
 

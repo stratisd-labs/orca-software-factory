@@ -63,7 +63,7 @@ An adviser for architecture questions, from cloud and costs to how the code is s
 1. Create the bot in Orca, link `mattpocock-skills` to it and paste its prompt, as for every bot ([step 5](#5-create-the-bots-in-orca)).
 2. Run `./scripts/install.sh` again once the bot exists: it installs the `BOT_PLUGINS` plugins for it (on Windows, [this script](docs/windows-setup.md#one-bots-own-plugins)). Start a new chat.
 3. For live Azure, install [Node.js](https://nodejs.org) and the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), and sign in (below). Without these it still advises, from your code and what you paste.
-4. Ask it in its chat to run `bash ~/bin/check-bot-cloud.sh steps` and follow what that prints. Expect `RESULT: PASS`.
+4. Ask it in its chat to run `bash ~/bin/check-bot-cloud.sh steps` and follow what that prints. With the Azure CLI installed, expect `RESULT: PASS`.
 
 To have it suggest your own shared skills, see [Adding a shared skill repo](docs/skills.md#adding-a-shared-skill-repo).
 
@@ -84,7 +84,7 @@ So which subscription is read, no secrets, and no scripts rest on the Architect'
 
 ### Move to a read-only identity
 
-This makes Azure itself refuse changes, whatever the bot runs.
+These steps leave the bot a sign-in that Azure refuses changes for. That holds only as far as they go: any other sign-in with write access that stays on this computer (a key or certificate file, environment variables, an editor, another tool) can still be used by what the bot runs. The commands below are for macOS; for Windows see the [Windows guide](docs/windows-setup.md#the-architects-azure-sign-in).
 
 1. **Make the identity** (you need the right to assign roles). Give it **Reader**, scoped as narrowly as the work allows, and **Cost Management Reader** if it should look at costs. Never Contributor or Owner. A second user account works; so does a service principal:
 
@@ -93,27 +93,41 @@ This makes Azure itself refuse changes, whatever the bot runs.
    az role assignment create --assignee <appId> --role "Cost Management Reader" --scope /subscriptions/<subscription-id>
    ```
 
-   The first command prints `appId`, `password` and `tenant`. Keep the password out of chats and repos.
-2. **Sign it in.** The surest way is to sign `az` on this computer out of your own account and in as this one (`az logout`, then `az login`, or `az login --service-principal --username <appId> --password <password> --tenant <tenant>`). Your own terminals then have the same read-only access.
-
-   To keep your own sign-in in your terminals, give the bot its own Azure CLI folder instead. This has not been tried in a bot here:
+   The first command prints `appId`, `password` and `tenant`. Keep the password out of chats and repos. While still signed in as yourself, check that the identity has only the roles you meant:
 
    ```bash
-   AZURE_CONFIG_DIR="$HOME/.azure-architect" az login --service-principal --username <appId> --password <password> --tenant <tenant>
+   az role assignment list --assignee <appId> --all --subscription <subscription-id> -o table
    ```
 
-   Then add to `~/.orca/bots/<the Architect's folder>/.claude/settings.local.json`, keeping what is already there:
+2. **Sign out of everything, then sign in as that identity.** `az account clear` removes every account from the Azure CLI (`az logout` removes only the current one). The Azure Developer CLI and Azure PowerShell keep sign-ins of their own, so sign those out too if you use them:
+
+   ```bash
+   az account clear
+   azd auth logout
+   pwsh -Command 'Clear-AzContext -Scope CurrentUser -Force'
+   ```
+
+   Then sign in: `az login` for a user account, or for a service principal, with the password read at a hidden prompt so that it stays out of your shell history:
+
+   ```bash
+   printf 'Password: '; read -rs PW; echo
+   az login --service-principal --username <appId> --password="$PW" --tenant <tenant>
+   unset PW
+   ```
+
+   Your own terminals then have the same read-only access.
+
+   **Or keep your own sign-ins** and give the bot its own Azure CLI folder: skip the sign-out commands and run the sign-in with `AZURE_CONFIG_DIR="$HOME/.azure-architect"` in front of `az login`. This is weaker: the bot still runs as you, and your own sign-ins stay on the disk it can reach. It has not been tried in a bot here.
+3. **Hold the Azure server to the CLI's sign-in, on either route.** By default the server tries other sign-ins before the CLI's, such as environment variables, Visual Studio and VS Code. Add this to `~/.orca/bots/<the Architect's folder>/.claude/settings.local.json`, keeping what is already there:
 
    ```json
    "env": {
-     "AZURE_CONFIG_DIR": "/Users/<you>/.azure-architect",
      "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
    }
    ```
 
-   This is weaker: the bot still runs as you, and your own sign-in stays on the disk it can reach.
-3. **Check the Azure server too.** It can find a sign-in other than the CLI's first (environment variables, Visual Studio, VS Code). `AZURE_TOKEN_CREDENTIALS=AzureCliCredential`, as above, holds it to the CLI's, going by [Microsoft's authentication notes](https://github.com/microsoft/mcp/blob/main/docs/Authentication.md); this has not been tried here.
-4. **Check.** Start a new chat and ask the Architect which account `az account show` names. It runs its hook check first.
+   If you gave the bot its own CLI folder, add `"AZURE_CONFIG_DIR": "/Users/<you>/.azure-architect"` inside the same `env` block. The setting is described in [Microsoft's authentication notes](https://github.com/microsoft/mcp/blob/main/docs/Authentication.md); it has not been tried in a bot here.
+4. **Check.** Start a new chat and ask the Architect which account `az account show` names. It runs its hook check and asks you for a subscription first. The answer shows who it is signed in as, not what that identity may do: step 1's role list shows that.
 
 ## PR modes
 
@@ -147,7 +161,7 @@ No project has to exist first. `install.sh` installs the four skill plugins (`ma
 
 ## Setup
 
-These steps are for macOS. On Windows, follow [docs/windows-setup.md](docs/windows-setup.md): the same steps with PowerShell scripts and Task Scheduler, and no bash.
+These steps are for macOS. On Windows, follow [docs/windows-setup.md](docs/windows-setup.md): the same steps with PowerShell scripts and Task Scheduler, and no bash script for you to run (the Architect runs its hook check in Git Bash).
 
 ### 1. Clone and configure
 
