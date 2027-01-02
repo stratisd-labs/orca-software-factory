@@ -126,7 +126,7 @@ Orca bots don't load Claude Code plugins, and they ignore symlinks that point ou
 ./scripts/render-souls.sh
 ```
 
-This fills the placeholders in `bots/*/SOUL.md` from `config.env` and writes the results to `out/<bot>/SOUL.md`.
+This fills the placeholders in `bots/*/SOUL.md` from `config.env` and writes the results to `out/<bot>/SOUL.md`. `SHARED_SKILL_REPOS` in `config.env` lists the shared skill repos the Architect may suggest, one per line as `owner/repo|what it is for` (empty for none): after changing it, render again and paste the Architect's prompt.
 
 ### 4. Add the skill folders to Orca as projects
 

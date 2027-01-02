@@ -145,7 +145,7 @@ Get-ScheduledTaskInfo -TaskName 'orca-skill-sync mattpocock-skills' | Format-Lis
 On macOS, `render-souls.sh` fills the placeholders in each bot's prompt from `config.env`. On Windows you do it yourself, in a copy of each prompt:
 
 1. In File Explorer, open `%USERPROFILE%\orca-software-factory\bots\<bot>\SOUL.md` for `planner`, `designer`, `coder`, `reviewer` and `architect`.
-2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. The Planner's, the Reviewer's and the Architect's have one placeholder, the Coder's and the Designer's have two (`{{GITHUB_IDENTITY}}` in the Planner's, Designer's, Coder's and Architect's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's and the Coder's, and `{{DESIGN_BACKEND_ORDER}}` in the Designer's).
+2. Open each in Notepad, press **Ctrl+H**, and replace the placeholder with the text from the table. The Planner's and the Reviewer's have one placeholder, the Coder's, the Designer's and the Architect's have two (`{{GITHUB_IDENTITY}}` in the Planner's, Designer's, Coder's and Architect's, `{{GITHUB_REVIEWER_IDENTITY}}` in the Reviewer's and the Coder's, `{{DESIGN_BACKEND_ORDER}}` in the Designer's, and `{{SHARED_SKILL_REPO_LIST}}` in the Architect's).
 3. Save each under a new name, not over the original, so a later `git pull` still works: for example `SOUL.rendered.md` in the same folder, or in a folder of your own.
 
 `DEFAULT` is `GITHUB_DEFAULT_ACCOUNT`, `REVIEWER` is `GITHUB_REVIEWER_ACCOUNT`, `ALT` is `GITHUB_ALT_ACCOUNT` and `OWNER` is `GITHUB_ALT_OWNERS` (several owners are joined as in the last row).
@@ -162,6 +162,12 @@ The Designer's second placeholder, `{{DESIGN_BACKEND_ORDER}}`, is the order in w
 
 ```text
 `stitch`, then `claude-design`, then `prototype`
+```
+
+The Architect's second placeholder, `{{SHARED_SKILL_REPO_LIST}}`, is the list of shared skill repos from `SHARED_SKILL_REPOS` in `config.env`: one line per repo, written as `- owner/repo: what it is for`. With no shared repo, write `- None is configured.` For the example config it is:
+
+```text
+- stratisd-labs/cloud-agent-skills: cloud rules that hold for any project: Azure and environments
 ```
 
 Leave no `{{...}}` behind. Search each file for `{{` before you save.

@@ -10,6 +10,7 @@
 #   {{GITHUB_IDENTITY}}           which account the Planner and Coder act as
 #   {{GITHUB_REVIEWER_IDENTITY}}  which account the Reviewer acts as
 #   {{DESIGN_BACKEND_ORDER}}      the Designer's backends in order, from DESIGN_BACKENDS
+#   {{SHARED_SKILL_REPO_LIST}}    the Architect's shared skill repos, from SHARED_SKILL_REPOS
 # Any other {{NAME}} is filled from a config.env variable of the same name.
 # A placeholder left unfilled stops the script.
 
@@ -25,7 +26,7 @@ copy_bot=""
 case "${1:-}" in
   "") ;;
   --copy) copy_bot="${2:?usage: render-souls.sh --copy <bot>}" ;;
-  -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) die "unknown option '$1' (try --help)" ;;
 esac
 
@@ -108,6 +109,21 @@ for b in "${backends[@]}"; do
   if [[ -z "$DESIGN_BACKEND_ORDER" ]]; then DESIGN_BACKEND_ORDER="\`$b\`"; else DESIGN_BACKEND_ORDER="$DESIGN_BACKEND_ORDER, then \`$b\`"; fi
 done
 export DESIGN_BACKEND_ORDER
+
+# ── Shared skill repos (the Architect) ───────────────────────────────
+# SHARED_SKILL_REPOS is optional, one owner/repo|what it is for per line. Empty or missing means none.
+SHARED_SKILL_REPO_LIST=""
+while read -r line; do
+  line="${line%$'\r'}"
+  [[ -n "$line" ]] || continue
+  read -r repo <<< "${line%%|*}"
+  purpose=""
+  if [[ "$line" == *"|"* ]]; then read -r purpose <<< "${line#*|}"; fi
+  [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && -n "$purpose" ]] \
+    || die "SHARED_SKILL_REPOS: '$line' is not owner/repo|what it is for"
+  SHARED_SKILL_REPO_LIST+="${SHARED_SKILL_REPO_LIST:+$'\n'}- $repo: $purpose"
+done <<< "${SHARED_SKILL_REPOS:-}"
+export SHARED_SKILL_REPO_LIST="${SHARED_SKILL_REPO_LIST:-- None is configured.}"
 
 # ── Render ───────────────────────────────────────────────────────────
 shopt -s nullglob

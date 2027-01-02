@@ -959,6 +959,57 @@ expect "sets the Architect's model" "orca: $(orca_calls)" orca_has "orca bot set
 expect "names the Architect's prompt to paste" "out: $OUT" out_has "paste out/architect/SOUL.md into Architect"
 rm -rf "$T"
 
+# 23. How a decision is kept, and the shared skill repos (spec #81, stories 9 to 12).
+shared_with() {  # shared_with <SHARED_SKILL_REPOS value, or "unset"> -> OUT, RC
+  perl -0pi -e 's/^SHARED_SKILL_REPOS="[^"]*"\n//m' "$T/repo/config.env"
+  if [[ "$1" != unset ]]; then printf 'SHARED_SKILL_REPOS="%s"\n' "$1" >> "$T/repo/config.env"; fi
+  OUT="$("$T/repo/scripts/render-souls.sh" 2>&1)"; RC=$?
+}
+
+new_sandbox
+render_with unset
+expect "the example config's shared repo reaches the prompt" "out: $OUT" arch_has "- stratisd-labs/cloud-agent-skills: "
+while IFS='|' read -r what words; do
+  expect "the Architect prompt $what" "out/architect/SOUL.md lacks: $words" arch_has "$words"
+done <<'WORDS'
+says how a choice is kept|nothing, a decision record, a skill or both
+tells a record from a skill|a choice someone may question later
+prefers updating a skill|Prefer updating an existing skill to adding one
+follows the repo's rules for skills|that repo's own rules for writing skills
+only proposes the text|Only propose the text
+leaves the adding to the Coder|the Coder adds it through the usual review
+keeps rules in the project|Rules stay in the project
+lets the project's rule win over a shared one|a project rule and a shared one disagree, the project's wins
+keeps details out of a public repo|no client or project details
+WORDS
+shared_with "
+acme/rules|how every service logs
+  acme/web-rules | front end rules
+"
+expect "lists each shared repo with what it is for" "out: $OUT" arch_has "- acme/rules: how every service logs"
+expect "trims the spaces around an entry" "out: $OUT" arch_has "- acme/web-rules: front end rules"
+for value in "" unset; do
+  shared_with "$value"
+  expect "renders with the setting ${value:-empty}" "out: $OUT" rc_is_zero
+  expect "says there is none (setting ${value:-empty})" "out: $OUT" arch_has "- None is configured."
+done
+for value in "acme/rules" "acme/rules|" "not-a-repo|something"; do
+  rm -rf "$T/repo/out"
+  shared_with "$value"
+  expect "refuses the line '$value' and says the shape" "out: $OUT" out_has "SHARED_SKILL_REPOS: '$value' is not owner/repo|what it is for"
+  expect "and renders nothing" "out: $OUT" not_exists "$T/repo/out/architect/SOUL.md"
+done
+rm -rf "$T"
+
+new_sandbox
+cache_all
+STUB_BOTS="Architect" run_install
+STUB_BOTS="Architect" run_install --prompts-pasted
+printf 'SHARED_SKILL_REPOS="acme/rules|how every service logs"\n' >> "$T/repo/config.env"
+STUB_BOTS="Architect" run_install
+expect "adding a shared repo only needs the prompt pasted again" "out: $OUT" out_has "Architect's prompt changed"
+rm -rf "$T"
+
 echo
 echo "$passes passed, $failures failed"
 [[ "$failures" == 0 ]]
