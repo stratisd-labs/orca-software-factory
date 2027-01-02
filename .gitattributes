@@ -1,0 +1,2 @@
+# Git Bash on Windows can't run a script checked out with CRLF line endings.
+scripts/check-bot-cloud.sh text eol=lf
