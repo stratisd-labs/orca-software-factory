@@ -22,7 +22,7 @@ A bot sees the skills of the folders linked to it, and only the Architect has th
 
 | Use | When |
 | --- | --- |
-| `grill-with-docs` | Phase 1 for code work. Updates `GLOSSARY.md` and ADRs as decisions land. |
+| `grill-with-docs` | Phase 1 for code work. Updates `GLOSSARY.md` and ADRs as decisions land, except that the Planner writes no record for a decision the Architect advised on. |
 | `grill-me` | Phase 1 for non-code work. |
 | `grilling`, `domain-modeling`, `codebase-design` | Only inside a grilling session. |
 | `prototype` | When a UI or data-model question is easier to settle by trying 2-3 options. |
@@ -90,7 +90,7 @@ A bot sees the skills of the folders linked to it, and only the Architect has th
 | `environments-choose-shape` | Which environments a product needs. |
 | The repo's own skills | Always. They win over the plugins. |
 
-**Never:** `implement`, `tdd`, `to-spec`, `to-tickets`, grilling and review skills, or any skill not listed above. It links `mattpocock-skills` only, not `agent-skills`: it takes no general architecture collection. Its prompt wins over a skill that would run `az` or edit a file.
+**Never:** `implement`, `tdd`, `to-spec`, `to-tickets`, grilling and review skills, or any skill not listed above. It links `mattpocock-skills` only, not `agent-skills`: it takes no general architecture collection. Its prompt wins over a skill that would edit a file or run `az` its own way: it runs only read commands, after the hook check and for a subscription you agreed to.
 
 ## Overlaps between the plugins
 
@@ -108,9 +108,32 @@ Some skills load automatically when a task looks like a fit. Without the never l
 
 1. **A convention of one project:** add it to that repo's `.claude/skills/<name>/SKILL.md`. Nothing else to do: workers pick it up.
 2. **A skill from one of the skill sources:** add it to the right bot's allowed list in `bots/<bot>/SOUL.md`, and to this file. If it overlaps one already in use, add the loser to the never list.
-3. **A new plugin:** add `plugin@marketplace` to `SKILL_PLUGINS` in `config.env`, add its marketplace to `SKILL_MARKETPLACES` as `name=owner/repo` unless Claude Code already knows it, run `./scripts/install.sh` (it installs the plugin), and enable it in the template's `.claude/settings.json` for projects that should use it. Link `~/orca-skills/<plugin>` on the bots that need it.
+3. **A new plugin:** add `plugin@marketplace` to `SKILL_PLUGINS` in `config.env` (every bot's skills), or, for one bot only, a `bot|plugin@marketplace|oldest-major-version` line to `BOT_PLUGINS` instead; `install.sh` stops when a plugin is in both. Add its marketplace to `SKILL_MARKETPLACES` as `name=owner/repo` unless Claude Code already knows it, run `./scripts/install.sh` (it installs the plugin), and enable it in the template's `.claude/settings.json` for projects that should use it. For a `SKILL_PLUGINS` plugin, link `~/orca-skills/<plugin>` on the bots that need it; a `BOT_PLUGINS` plugin needs no link.
 
 After changing a prompt: `./scripts/render-souls.sh` and paste it into the bot. Commit it as `feat` or `fix` with the bot's name as the scope (`fix(coder): ...`); release-please writes the changelog from that title, and `install.sh` names every bot whose prompt changed.
+
+## Adding a shared skill repo
+
+A shared skill repo holds rules that aren't tied to one project, such as [cloud-agent-skills](https://github.com/stratisd-labs/cloud-agent-skills). A project's own rule always wins over it. There are two separate things to set up, and you can do the first without the second.
+
+**Let the Architect suggest it.** Add a line to `SHARED_SKILL_REPOS` in `config.env`, as `owner/repo|what it is for`:
+
+```bash
+SHARED_SKILL_REPOS="
+stratisd-labs/cloud-agent-skills|cloud rules that hold for any project: Azure and environments
+your-account/your-skills|how we write and test APIs
+"
+```
+
+Then run `./scripts/render-souls.sh` and paste the Architect's prompt (on Windows, edit the list by hand as in the [Windows guide](windows-setup.md#6-fill-in-the-prompts-by-hand)). The Architect only proposes text. For the factory to write it, [add the repo as a project](../README.md#6-add-each-project) too.
+
+**Let a bot use its skills.** The repo has to be a Claude Code marketplace: its `.claude-plugin/marketplace.json` names the marketplace and lists the plugins.
+
+1. **Choose a marketplace name that isn't already in use.** In a terminal that isn't inside Orca, run `claude plugin marketplace list`, and compare with the names in `SKILL_MARKETPLACES`. The scripts know a marketplace by its name only, so with a name that is taken you can get the other marketplace's plugins instead of yours. In your own repo, set an unused `name` in `marketplace.json` (`your-account-skills`, not `skills`). For someone else's repo the name is theirs, so a clash has to be resolved with them or by removing the other marketplace.
+2. Add `that-name=owner/repo` to `SKILL_MARKETPLACES` in `config.env`, on the same line as the others, separated by a space. The name must be the one in `marketplace.json`.
+3. Add each plugin as `plugin@that-name`: to `SKILL_PLUGINS` for all bots, or as an `Architect|plugin@that-name|1` line in `BOT_PLUGINS` for one bot (the number is the oldest major version you accept). Never both.
+4. Run `./scripts/install.sh`. On Windows, follow [One bot's own plugins](windows-setup.md#one-bots-own-plugins) for `BOT_PLUGINS`, and [steps 2 to 5](windows-setup.md#2-install-the-skill-plugins) with your plugin's name for `SKILL_PLUGINS`.
+5. A bot uses only the skills its prompt lists. Add the new ones to `bots/<bot>/SOUL.md` as in [Adding a skill](#adding-a-skill), render and paste, then start a new chat.
 
 ## Names
 

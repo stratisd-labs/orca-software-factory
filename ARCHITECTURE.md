@@ -4,7 +4,7 @@ How the factory is put together, where its state lives, and how it fails. For se
 
 ## In one paragraph
 
-Five Claude Code bots in Orca share a group room per project: four run the pipeline, and the Architect advises on architecture when asked. You start a task by mentioning the Planner. Each bot finishes its step by mentioning the next one, and records the step as a comment on the spec issue in GitHub. Code is built and reviewed on a branch before any pull request exists. What follows depends on the spec's PR mode: in independent mode the Coder merges through a strict merge gate, in supervised mode you merge a stack of small PRs. GitHub is the record; the room is only where the conversation happens.
+Five Claude Code bots in Orca share a group room per project: four run the pipeline, and the Architect advises on architecture when asked. You start a task by mentioning the Planner. Each pipeline bot finishes its step by mentioning the next one, and records the step as a comment on the spec issue in GitHub. Code is built and reviewed on a branch before any pull request exists. What follows depends on the spec's PR mode: in independent mode the Coder merges through a strict merge gate, in supervised mode you merge a stack of small PRs. GitHub is the record; the room is only where the conversation happens.
 
 This is not yet an autonomous factory: you start every task and decide every hand-off from planning to building. In supervised mode you also merge every PR. [Toward a real factory](#toward-a-real-factory) lists what would change that.
 
@@ -140,7 +140,7 @@ The mode is per spec, chosen when you forward it and recorded in the forward com
 | Automated checks | The Coder's affected tests, lint and typecheck; the Reviewer's full local run; CI on the PR |
 | Automated review | A separate Reviewer with a fresh context, checking standards and the spec; in independent mode also the Claude review on the PR |
 | Merge gate | Independent mode only: green checks, the Reviewer's approval, every Claude thread resolved |
-| Architect limits | Advice only. Live Azure only after the hook check passes and you agree to a subscription. The hook watches only the Bash tool, so for the Azure server's tools and for scripts the prompt is the control |
+| Architect limits | Advice only. Live Azure only after the hook check passes and you agree to a subscription. The hook watches only the Bash tool. The Azure server runs `--read-only`, so it refuses changes, but which subscription it reads and that it asks for no secret rest on the prompt, as do scripts |
 | Human gates | You answer the grilling, decide whether the Architect joins, decide each forward, give every mode 2 verdict, unblock `blocked` specs and, in supervised mode, merge every PR |
 | Loop cap | One fix round (per slice, and per PR in independent mode), then `blocked` |
 

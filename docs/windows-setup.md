@@ -2,7 +2,7 @@
 
 > **Tested on Windows**. The scripts are also tested on macOS under PowerShell 7, with a check that they use nothing Windows PowerShell 5.1 lacks. If something breaks for you, the [first-user checklist](#first-user-checklist) at the end helps you pin down where, and report it.
 
-This takes you from nothing to four working bots (Planner, Designer, Coder, Reviewer) on Windows 10 or 11 without running any bash script. It follows the same steps as the macOS setup in the [README](../README.md#setup), with PowerShell scripts and Task Scheduler in place of `install.sh` and launchd.
+This takes you from nothing to five working bots (Planner, Designer, Coder, Reviewer, Architect) on Windows 10 or 11 without running any bash script yourself (the Architect runs its hook check in Git Bash). It follows the same steps as the macOS setup in the [README](../README.md#setup), with PowerShell scripts and Task Scheduler in place of `install.sh` and launchd.
 
 Everything below uses the Windows PowerShell that comes with Windows (5.1). PowerShell 7 works too. On macOS `install.sh` does most of this for you (installs the plugins, mirrors the skills, adds the skill projects, sets the models, registers the MCP servers). On Windows nothing is automatic: every step below is yours, and the only thing that runs by itself afterwards is the hourly Task Scheduler sync. Where a command needs to be run, open **Windows PowerShell** from the Start menu. You never need to run as administrator.
 
@@ -16,6 +16,7 @@ Everything below uses the Windows PowerShell that comes with Windows (5.1). Powe
 | [Git for Windows](https://git-scm.com/download/win), with **Git Bash** (it is part of the installer) | `git --version` and `& 'C:\Program Files\Git\bin\bash.exe' --version` (a bare `bash` can be WSL's) | git-scm.com |
 | Windows PowerShell 5.1 | `$PSVersionTable.PSVersion` | Already part of Windows |
 | [Node.js](https://nodejs.org) 22 or newer (Designer and Reviewer bots, and the Architect's Azure hook) | `node --version` | nodejs.org |
+| [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), signed in (optional: for the Architect to read live Azure) | `az version` | learn.microsoft.com |
 | [Google Chrome](https://www.google.com/chrome/) (Reviewer bot) | Open it | google.com/chrome |
 
 Node.js runs the Designer's commands (Modern Web Guidance and the `DESIGN.md` lint), the MCP servers (Chrome DevTools for the Reviewer, Stitch for the Designer) and the Architect's Azure hook (without Node.js it blocks nothing), and Chrome is what the Reviewer's DevTools server opens. Nothing in steps 1 to 6 needs them, so you can add them later. `git` (from Git for Windows) also downloads Stitch's skills in step 4. Optional: a Google Stitch API key, and a Claude account that can make Claude designs (see [the Designer's design backends](../README.md#the-designers-design-backends)).
@@ -31,7 +32,7 @@ Copy-Item config.example.env config.env
 notepad config.env
 ```
 
-Fill in the GitHub accounts, as the comments in the file say. Only the `GITHUB_*` lines matter on Windows, and `SKILL_PLUGINS`, `SKILL_MARKETPLACES` and `BOT_PLUGINS` for [one bot's own plugins](#one-bots-own-plugins). The rest of `config.env` is read by `install.sh`, which you don't run. Keep a copy of `config.env` somewhere safe: it is git-ignored, so deleting the folder deletes it.
+Fill in the GitHub accounts, as the comments in the file say. Only the `GITHUB_*` lines matter on Windows, `SKILL_PLUGINS`, `SKILL_MARKETPLACES` and `BOT_PLUGINS` for [one bot's own plugins](#one-bots-own-plugins), and `SHARED_SKILL_REPOS`, which you copy into the Architect's prompt in [step 6](#6-fill-in-the-prompts-by-hand). The rest of `config.env` is read by `install.sh`, which you don't run. Keep a copy of `config.env` somewhere safe: it is git-ignored, so deleting the folder deletes it.
 
 ## 2. Install the skill plugins
 
@@ -167,7 +168,7 @@ The Designer's second placeholder, `{{DESIGN_BACKEND_ORDER}}`, is the order in w
 `stitch`, then `claude-design`, then `prototype`
 ```
 
-The Architect's second placeholder, `{{SHARED_SKILL_REPO_LIST}}`, is the list of shared skill repos from `SHARED_SKILL_REPOS` in `config.env`: one line per repo, written as `- owner/repo: what it is for`. With no shared repo, write `- None is configured.` For the example config it is:
+The Architect's second placeholder, `{{SHARED_SKILL_REPO_LIST}}`, is the list of shared skill repos from `SHARED_SKILL_REPOS` in `config.env`: one line per repo, written as `- owner/repo: what it is for`. With no shared repo, write `- None is configured.` To add one of your own, see [Adding a shared skill repo](skills.md#adding-a-shared-skill-repo), which covers choosing a marketplace name that isn't already in use. For the example config it is:
 
 ```text
 - stratisd-labs/cloud-agent-skills: cloud rules that hold for any project: Azure and environments
@@ -243,6 +244,20 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $HOME\orca-software-fact
 ```
 
 It installs each plugin for that bot's folder only, updates it, and can be run again safely. A bot that does not exist yet is skipped and named. A version older than the line asks for is reported: if your Claude Code pins the marketplace to an old tag, change the tag under `extraKnownMarketplaces` in `%USERPROFILE%\.claude\settings.json` and run it again. Then start a new chat with the bot. **The Azure hook runs on Node.js: without it nothing is blocked.** If your `config.env` predates `BOT_PLUGINS`, copy that line from `config.example.env` and add `cloud-agent-skills=stratisd-labs/cloud-agent-skills` to `SKILL_MARKETPLACES`.
+
+### The Architect's Azure sign-in
+
+The Architect reads Azure with your own sign-in (`az login`), and only after its hook check passes. Read [your Azure sign-in](../README.md#your-azure-sign-in), [what the hook can and can't stop](../README.md#what-the-hook-can-and-cant-stop) and [how to move to a read-only identity](../README.md#move-to-a-read-only-identity). The hook watches only the Bash tool, not a PowerShell one.
+
+On Windows, the separate Azure CLI folder in the read-only steps is signed in like this:
+
+```powershell
+$env:AZURE_CONFIG_DIR = "$HOME\.azure-architect"
+az login --service-principal --username <appId> --password <password> --tenant <tenant>
+Remove-Item Env:AZURE_CONFIG_DIR
+```
+
+In the bot's `settings.local.json` (under `%USERPROFILE%\.orca\bots\<folder>\.claude`), write the folder as `C:/Users/<you>/.azure-architect`. None of this has been tried on Windows.
 
 ### Add each project
 

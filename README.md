@@ -56,7 +56,64 @@ An adviser for architecture questions, from cloud and costs to how the code is s
 - **What you get.** It reads the project's `CLAUDE.md`, glossary, decision records, skills and infrastructure code first, and fits its advice to them and to the project's size. You get two or three options with pros and cons, a rough monthly cost, risks, how hard each is to undo, and one recommendation; a small question gets a short answer. Your project's rules win. Anything beyond the question goes in a separate "Could be better" list, and nothing on it starts by itself.
 - **After you choose.** It says whether the choice needs a decision record, a skill, both or nothing, and only proposes the text. Advice for a spec goes back to the Planner, which writes the choice into the spec. Text you approve becomes part of a ticket, so the Coder adds it through the usual review.
 - **Live Azure.** It may read with your own Azure sign-in, only after a check shows that the hook blocking Azure changes is active, and only for a subscription you agree to. Otherwise it works from the code and what you paste. Every change is a plan that you run, and it runs no script or SDK code against Azure.
-- **What holds it to that.** The hook blocks commands that change Azure in the bot's Bash tool, and needs Node.js. It doesn't see the Azure server's tools or inside a script: there the Architect's prompt is the control.
+- **What holds it to that.** A hook, the Azure server's `--read-only` start and the prompt, each with [limits](#what-the-hook-can-and-cant-stop). The only hard ceiling is what your Azure identity may do.
+
+### Set up the Architect
+
+1. Create the bot in Orca, link `mattpocock-skills` to it and paste its prompt, as for every bot ([step 5](#5-create-the-bots-in-orca)).
+2. Run `./scripts/install.sh` again once the bot exists: it installs the `BOT_PLUGINS` plugins for it (on Windows, [this script](docs/windows-setup.md#one-bots-own-plugins)). Start a new chat.
+3. For live Azure, install [Node.js](https://nodejs.org) and the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), and sign in (below). Without these it still advises, from your code and what you paste.
+4. Ask it in its chat to run `bash ~/bin/check-bot-cloud.sh steps` and follow what that prints. Expect `RESULT: PASS`.
+
+To have it suggest your own shared skills, see [Adding a shared skill repo](docs/skills.md#adding-a-shared-skill-repo).
+
+### Your Azure sign-in
+
+The Architect has no Azure account of its own. It runs on your computer as you, so `az` and the Azure server act as whatever you are signed in as (`az login`). It never runs `az login` or `az account set`. Whatever your account may do, the bot's tools can technically do too, so look at your role before you sign in: with Contributor or Owner, the guards below are all that stands between the bot and a change.
+
+### What the hook can and can't stop
+
+The hook comes with the [azure plugin](https://github.com/stratisd-labs/cloud-agent-skills). It is a guard, not a sandbox.
+
+- **It stops** commands in the bot's Bash tool that change Azure or print secrets: `az`, `az rest`, `azd`, Terraform and Azure PowerShell.
+- **It needs Node.js.** Without it nothing is blocked.
+- **It doesn't see** inside a script or an SDK call, other tools (such as a PowerShell tool), or the Azure server's tools.
+- **The Azure server** is started with `--read-only`, so it refuses changes. It can still return some secrets, such as app settings, and it reads whichever subscription it is given, or your default one.
+
+So which subscription is read, no secrets, and no scripts rest on the Architect's prompt. A prompt is an instruction, not a lock.
+
+### Move to a read-only identity
+
+This makes Azure itself refuse changes, whatever the bot runs.
+
+1. **Make the identity** (you need the right to assign roles). Give it **Reader**, scoped as narrowly as the work allows, and **Cost Management Reader** if it should look at costs. Never Contributor or Owner. A second user account works; so does a service principal:
+
+   ```bash
+   az ad sp create-for-rbac --name architect-reader --role Reader --scopes /subscriptions/<subscription-id>
+   az role assignment create --assignee <appId> --role "Cost Management Reader" --scope /subscriptions/<subscription-id>
+   ```
+
+   The first command prints `appId`, `password` and `tenant`. Keep the password out of chats and repos.
+2. **Sign it in.** The surest way is to sign `az` on this computer out of your own account and in as this one (`az logout`, then `az login`, or `az login --service-principal --username <appId> --password <password> --tenant <tenant>`). Your own terminals then have the same read-only access.
+
+   To keep your own sign-in in your terminals, give the bot its own Azure CLI folder instead. This has not been tried in a bot here:
+
+   ```bash
+   AZURE_CONFIG_DIR="$HOME/.azure-architect" az login --service-principal --username <appId> --password <password> --tenant <tenant>
+   ```
+
+   Then add to `~/.orca/bots/<the Architect's folder>/.claude/settings.local.json`, keeping what is already there:
+
+   ```json
+   "env": {
+     "AZURE_CONFIG_DIR": "/Users/<you>/.azure-architect",
+     "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+   }
+   ```
+
+   This is weaker: the bot still runs as you, and your own sign-in stays on the disk it can reach.
+3. **Check the Azure server too.** It can find a sign-in other than the CLI's first (environment variables, Visual Studio, VS Code). `AZURE_TOKEN_CREDENTIALS=AzureCliCredential`, as above, holds it to the CLI's, going by [Microsoft's authentication notes](https://github.com/microsoft/mcp/blob/main/docs/Authentication.md); this has not been tried here.
+4. **Check.** Start a new chat and ask the Architect which account `az account show` names. It runs its hook check first.
 
 ## PR modes
 
@@ -83,6 +140,7 @@ You choose the mode when you forward a spec. The Planner recommends the project'
 - [GitHub CLI](https://cli.github.com) signed in to every account the bots act as
 - `git` (it downloads Stitch's skills)
 - [Node.js](https://nodejs.org) 22 or newer and Google Chrome: the Designer's Modern Web Guidance and `DESIGN.md` lint commands need Node.js, so does the Architect's Azure hook (without it nothing is blocked), and the Reviewer's Chrome DevTools server needs both. `install.sh` only warns if Node.js is missing, so you can add them later
+- Optional: the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), signed in, for the Architect to read live Azure; see [your Azure sign-in](#your-azure-sign-in)
 - Optional: a Google Stitch API key (`STITCH_API_KEY` in `config.env`), and a Claude account that can make Claude designs; see [the Designer's design backends](#the-designers-design-backends)
 
 No project has to exist first. `install.sh` installs the four skill plugins (`mattpocock-skills`, `agent-skills`, `demolab`, `modern-web-guidance`) itself, at user scope, so they stay enabled in your own Claude Code sessions too, and downloads the fifth skill source, Stitch's design skills (`stitch-skills`), which is not a plugin. Together they make the five skill folders in `~/orca-skills`.
@@ -139,7 +197,7 @@ Orca gives a bot its skills from linked projects, not from your Claude Code plug
 ./scripts/render-souls.sh
 ```
 
-This fills the placeholders in `bots/*/SOUL.md` from `config.env` and writes the results to `out/<bot>/SOUL.md`. `SHARED_SKILL_REPOS` in `config.env` lists the shared skill repos the Architect may suggest, one per line as `owner/repo|what it is for` (empty for none): after changing it, render again and paste the Architect's prompt.
+This fills the placeholders in `bots/*/SOUL.md` from `config.env` and writes the results to `out/<bot>/SOUL.md`. `SHARED_SKILL_REPOS` in `config.env` lists the shared skill repos the Architect may suggest, one per line as `owner/repo|what it is for` (empty for none): after changing it, render again and paste the Architect's prompt. [Adding a shared skill repo](docs/skills.md#adding-a-shared-skill-repo) has the whole of it.
 
 ### 4. Add the skill folders to Orca as projects
 
